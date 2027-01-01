@@ -1,0 +1,38 @@
+name: Score a language model
+
+# Runs any .litertlm file from Hugging Face on the messages kept out of training, as the phone would. By hand only.
+on:
+  workflow_dispatch:
+    inputs:
+      url:
+        description: Address of the .litertlm file
+        required: true
+      gemma:
+        description: It is a Gemma 4 model (other chat marks than Qwen)
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  score:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    defaults:
+      run:
+        working-directory: ml/llm
+    steps:
+      - uses: actions/checkout@v4
+      - name: Prepare
+        env:
+          MODEL_URL: ${{ inputs.url }}
+        run: |
+          pip install -q litert-lm-api==0.21.0 pandas
+          python make_train.py > /dev/null
+          case "$MODEL_URL" in https://huggingface.co/*) curl -fsSL -o model.litertlm "$MODEL_URL";; *) echo "only Hugging Face addresses"; exit 1;; esac
+          ls -l model.litertlm; free -g | head -2
+      - name: Score
+        env:
+          CHAT: ${{ inputs.gemma && 'gemma' || 'qwen' }}
+        run: python test_model_file.py model.litertlm 2>/dev/null | tee result.txt | grep -v MISS | tee -a "$GITHUB_STEP_SUMMARY"; grep MISS result.txt | cut -c1-230

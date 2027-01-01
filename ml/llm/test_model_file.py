@@ -1,9 +1,16 @@
 """Runs the test set on a .litertlm file, the very file the phone runs: python test_model_file.py model.litertlm"""
-import sys, time
+import os, sys, time
 from concurrent.futures import ProcessPoolExecutor
 import score
 
-WORKERS = 3
+GEMMA = os.environ.get("CHAT") == "gemma"
+WORKERS = 1 if GEMMA else 3  # Gemma alone fills the memory
+
+def marks(prompt):
+    """The prompts are written with Qwen's chat marks; Gemma 4 has its own, the same ones the app uses."""
+    if not GEMMA: return prompt
+    text = prompt.split("<|im_start|>user\n", 1)[1].split("<|im_end|>", 1)[0]
+    return f"<bos><|turn>user\n{text}<turn|>\n<|turn>model\n"
 
 def run(path, prompts):
     import litert_lm as lm
@@ -12,7 +19,7 @@ def run(path, prompts):
     with lm.Engine(path, backend=lm.Backend.CPU(), max_num_tokens=3072) as engine:
         for prompt in prompts:
             with engine.create_session(apply_prompt_template=False, max_output_tokens=160, sampler_config=lm.SamplerConfig(top_k=1, top_p=1.0, temperature=0.05, seed=1)) as s:
-                s.run_prefill([prompt]); out.append(s.run_decode().texts[0])
+                s.run_prefill([marks(prompt)]); out.append(s.run_decode().texts[0])
     return out
 
 def run_all(path, prompts):
