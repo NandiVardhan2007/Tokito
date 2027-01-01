@@ -259,8 +259,9 @@ private fun ActionIcon(icon: ImageVector, description: String, tint: androidx.co
             targetState = icon to swap,
             transitionSpec = { fadeIn(Motion.fade(200)) + scaleIn(Motion.standard(), 0.8f) togetherWith fadeOut(Motion.fade(120)) },
             label = "actionIcon"
-        ) { (vector, _) ->
-            Icon(vector, contentDescription = description, tint = tint, modifier = Modifier.size(18.dp))
+        ) { (vector, swapped) ->
+            if (swapped) LiveIcon(vector, contentDescription = description, tint = tint, modifier = Modifier.size(18.dp))
+            else Icon(vector, contentDescription = description, tint = tint, modifier = Modifier.size(18.dp))
         }
     }
 }

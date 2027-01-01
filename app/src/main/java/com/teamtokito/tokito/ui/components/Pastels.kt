@@ -20,7 +20,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -110,7 +109,7 @@ fun PastelCard(
         Box(
             Modifier.align(Alignment.TopEnd).size(44.dp).clip(CircleShape).background(Color.White),
             contentAlignment = Alignment.Center
-        ) { Icon(icon, contentDescription = null, tint = Ink, modifier = Modifier.size(20.dp)) }
+        ) { LiveIcon(icon, contentDescription = null, tint = Ink, modifier = Modifier.size(20.dp)) }
         // The circle's height is kept clear, so large text grows the card instead of running under it.
         Column(Modifier.align(Alignment.BottomStart).padding(start = Space.xs, top = 52.dp, bottom = Space.xs)) {
             if (big != null) Text(big, style = MaterialTheme.typography.displayMedium.metricNumber(), color = Ink, maxLines = 1)
@@ -153,7 +152,7 @@ fun VerdictBurst(tone: Pastel, icon: ImageVector, modifier: Modifier = Modifier)
         contentAlignment = Alignment.Center
     ) {
         Box(Modifier.size(92.dp).clip(CircleShape).background(tone.base), contentAlignment = Alignment.Center) {
-            Icon(icon, contentDescription = null, tint = Ink, modifier = Modifier.size(42.dp))
+            LiveIcon(icon, contentDescription = null, tint = Ink, modifier = Modifier.size(42.dp))
         }
     }
 }

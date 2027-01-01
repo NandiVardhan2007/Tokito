@@ -71,7 +71,7 @@ fun PackRow(pack: Pack, chosen: Boolean? = null, onChoose: (Boolean) -> Unit = {
         trailing = {
             when {
                 state is DownloadState.Running -> DownloadRing(state.done.toFloat() / state.total)
-                ready -> Icon(AppleSymbols.CheckCircle, contentDescription = null, tint = colors.success, modifier = Modifier.size(26.dp))
+                ready -> LiveIcon(AppleSymbols.CheckCircle, contentDescription = null, tint = colors.success, modifier = Modifier.size(26.dp))
                 chosen != null && state == null -> SquishSwitch(checked = chosen, onCheckedChange = onChoose)
                 else -> Icon(AppleSymbols.CloudDownload, contentDescription = null, tint = colors.textHigh, modifier = Modifier.size(24.dp))
             }

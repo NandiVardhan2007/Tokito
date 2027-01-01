@@ -299,6 +299,6 @@ fun IconWell(icon: ImageVector, tint: Color, size: Dp = Inset.iconWell) {
         else -> tint.copy(alpha = 0.14f) to tint
     }
     Box(Modifier.size(size).clip(CircleShape).background(back), contentAlignment = Alignment.Center) {
-        Icon(icon, contentDescription = null, tint = ink, modifier = Modifier.size(size * 0.44f))
+        LiveIcon(icon, contentDescription = null, tint = ink, modifier = Modifier.size(size * 0.44f))
     }
 }

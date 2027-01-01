@@ -40,6 +40,7 @@ import androidx.compose.ui.unit.dp
 import com.teamtokito.tokito.R
 import com.teamtokito.tokito.Routes
 import com.teamtokito.tokito.ui.components.AppleSymbols
+import com.teamtokito.tokito.ui.components.LiveIcon
 import com.teamtokito.tokito.ui.components.Motion
 import com.teamtokito.tokito.ui.components.Space
 import com.teamtokito.tokito.ui.components.pressScale
@@ -95,7 +96,7 @@ fun TokitoTabBar(
                     val tint by animateColorAsState(if (on) colors.accentFill else colors.onAccent, Motion.standard(), label = "tabTint")
                     RoundButton(
                         if (on) tab.activeIcon else tab.icon, tab.label, button, back, tint,
-                        Modifier.semantics { this.selected = on }, Role.Tab
+                        Modifier.semantics { this.selected = on }, Role.Tab, live = on
                     ) { if (!on) { haptics.tick(); onSelect(tab) } }
                 }
             }
@@ -115,6 +116,7 @@ private fun RoundButton(
     tint: Color,
     modifier: Modifier = Modifier,
     role: Role = Role.Button,
+    live: Boolean = true,
     onClick: () -> Unit
 ) {
     val interaction = remember { MutableInteractionSource() }
@@ -128,5 +130,9 @@ private fun RoundButton(
             .clickable(interactionSource = interaction, indication = null, role = role, onClick = onClick)
             .semantics { contentDescription = description },
         contentAlignment = Alignment.Center
-    ) { Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(24.dp)) }
+    ) {
+        // Only the tab you go to draws itself, not the one you leave.
+        if (live) LiveIcon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(24.dp))
+        else Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(24.dp))
+    }
 }
