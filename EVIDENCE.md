@@ -23,7 +23,7 @@ Proof of what was built and how it was checked. Every figure comes from a comman
 ./gradlew :app:testDebugUnitTest
 ```
 
-Result on 2 January 2027: **214 tests, 0 failures, 0 errors.**
+Result on 2 January 2027: **217 tests, 0 failures, 0 errors.**
 
 Instrumented tests live in `app/src/androidTest` (`AppLockAndDataIntegrityTest`, `DbEncryptionTest`, `AppDatabaseRestoreTest`, `EntryTest`, `QwenProbeTest`). They need an emulator or device. `VerdictDeviceTest` and `VoiceDeviceTest` passed on an emulator on 1 January 2027; the others were not run for this document.
 

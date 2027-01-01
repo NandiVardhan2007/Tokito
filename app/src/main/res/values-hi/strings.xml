@@ -865,4 +865,19 @@
     <string name="lg_risk_low">कम</string>
     <string name="lg_risk_medium">मध्यम</string>
     <string name="lg_risk_high">ज़्यादा</string>
+    <string name="up_available">Tokito %1$s आ गया है</string>
+    <string name="up_stays">%1$s. आपका डेटा और डाउनलोड बने रहेंगे।</string>
+    <string name="up_get">अपडेट करें</string>
+    <string name="up_loading">अपडेट डाउनलोड हो रहा है…</string>
+    <string name="up_ready">डाउनलोड और जाँच पूरी। आपका डेटा बना रहेगा।</string>
+    <string name="up_install">इंस्टॉल करें</string>
+    <string name="up_allow">Android एक बार पूछता है कि Tokito अपडेट इंस्टॉल कर सकता है या नहीं। अनुमति दें, वापस आएँ और इंस्टॉल करें दबाएँ।</string>
+    <string name="up_not_installed">Android ने अपडेट इंस्टॉल नहीं किया। फिर कोशिश करें या GitHub से लें।</string>
+    <string name="up_interrupted">कनेक्शन टूट गया। जहाँ रुका था वहीं से आगे बढ़ने के लिए अपडेट करें दबाएँ।</string>
+    <string name="up_check">अपडेट देखें</string>
+    <string name="up_checking">नया संस्करण खोज रहे हैं…</string>
+    <string name="up_latest">आपके पास सबसे नया संस्करण है</string>
+    <string name="up_unreachable">GitHub तक नहीं पहुँच पाए। इंटरनेट जाँचें और फिर कोशिश करें।</string>
+    <string name="up_auto">अपडेट खुद देखें</string>
+    <string name="up_auto_d">दिन में एक बार, GitHub से। आपके बारे में कुछ नहीं भेजा जाता। इंस्टॉल हमेशा आपकी अनुमति से होता है।</string>
 </resources>

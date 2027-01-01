@@ -45,6 +45,9 @@ GitHub, Settings, Secrets and variables, Actions: all nine names should be liste
 3. The workflow refuses a tag that does not match `gradle.properties`, builds, verifies the signature and
    creates a GitHub Release with the APK and its checksum attached.
 
+Installed apps offer the new release within a day. Their card shows the first sentence of the first four lines of the release notes that start with `- `, so put
+what matters to people there. The release must hold `tokito-vX.Y.Z.apk` under that exact name and must not be a draft or pre-release.
+
 Download the `-mapping` artifact for each shipped version. It turns an obfuscated crash trace back into
 readable code (kept 90 days; save it elsewhere if you need it longer).
 

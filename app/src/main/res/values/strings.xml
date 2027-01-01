@@ -865,4 +865,19 @@ Don\'t click links or reply. Open Tokito to see why.</string>
     <string name="lg_risk_low">Low</string>
     <string name="lg_risk_medium">Medium</string>
     <string name="lg_risk_high">High</string>
+    <string name="up_available">Tokito %1$s is here</string>
+    <string name="up_stays">%1$s. Your data and downloads stay.</string>
+    <string name="up_get">Update</string>
+    <string name="up_loading">Downloading the update…</string>
+    <string name="up_ready">Downloaded and checked. Your data stays.</string>
+    <string name="up_install">Install</string>
+    <string name="up_allow">Android asks once whether Tokito may install updates. Allow it, come back and tap Install.</string>
+    <string name="up_not_installed">Android did not install the update. Try again, or get it from GitHub.</string>
+    <string name="up_interrupted">The connection broke. Tap Update to continue where it stopped.</string>
+    <string name="up_check">Check for updates</string>
+    <string name="up_checking">Looking for a newer version…</string>
+    <string name="up_latest">You have the latest version</string>
+    <string name="up_unreachable">Couldn\'t reach GitHub. Check the internet and try again.</string>
+    <string name="up_auto">Look for updates</string>
+    <string name="up_auto_d">Once a day, from GitHub. Nothing about you is sent. Installing always needs your OK.</string>
 </resources>

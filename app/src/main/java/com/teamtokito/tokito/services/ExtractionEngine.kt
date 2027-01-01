@@ -103,12 +103,19 @@ class ExtractionEngine(
     /**
      * Lazily acquires or loads the on-device LLM session only when active inference is needed.
      * Automatically schedules auto-unload after 25 seconds of idle to free device RAM.
+     * Only one model is in memory at a time. [forTasks] takes the one that reads messages best, unless chat has its own
+     * loaded right now: a running conversation is not interrupted for a notification.
      */
-    private suspend fun getOrLoadLlm(): Engine? = mutex.withLock {
+    private suspend fun getOrLoadLlm(forTasks: Boolean = false): Engine? = mutex.withLock {
         unloadJob?.cancel()
         unloadJob = null
 
-        val path = activeModelPath ?: com.teamtokito.tokito.models.ModelCatalog.getActiveModelPath(context)
+        val chatPath = activeModelPath ?: ModelCatalog.getActiveModelPath(context)
+        val path = if (forTasks) ModelCatalog.getTaskModelPath(context) else chatPath
+        if (!forTasks && llmInference != null && loadedPath != path) {
+            runCatching { llmInference?.close() }
+            llmInference = null
+        }
         if (llmInference == null && !path.isNullOrBlank() && File(path).exists()) {
             Log.d(TAG, "On-Demand: Loading LLM into RAM for active inference from $path")
             llmInference = loadModel(path)
@@ -390,7 +397,7 @@ class ExtractionEngine(
      */
     suspend fun extract(text: String): ExtractedData? {
         val startTime = System.currentTimeMillis()
-        val llm = getOrLoadLlm()
+        val llm = getOrLoadLlm(forTasks = true)
 
         if (llm != null) {
             try {
@@ -432,7 +439,8 @@ class ExtractionEngine(
                         return ExtractedData(
                             what = jsonString(json, "what").take(MAX_FIELD_CHARS),
                             whenTime = jsonString(json, "when").take(MAX_FIELD_CHARS),
-                            who = jsonString(json, "who").take(MAX_FIELD_CHARS),
+                            // "me" and "unknown" are the model's way of saying nobody in particular.
+                            who = jsonString(json, "who").take(MAX_FIELD_CHARS).takeUnless { it.lowercase() in setOf("me", "unknown") }.orEmpty(),
                             category = jsonString(json, "category").ifBlank { "Personal" },
                             urgency = jsonString(json, "urgency").ifBlank { "Medium" },
                             confidence = if (confidence.isNaN()) 0.0 else confidence.coerceIn(0.0, 1.0)

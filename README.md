@@ -11,7 +11,7 @@
 
 <p align="center">
   <a href="https://github.com/NandiVardhan2007/Tokito/releases/latest">
-    <img src="https://img.shields.io/badge/release-v1.5.2-9C8CFF?style=flat-square" alt="Release v1.5.2" />
+    <img src="https://img.shields.io/badge/release-v1.5.3-9C8CFF?style=flat-square" alt="Release v1.5.3" />
   </a>
   <img src="https://img.shields.io/badge/Android-API%2026%2B-5B5BFF?style=flat-square" alt="Android API 26+" />
   <img src="https://img.shields.io/badge/AI-100%25%20On--Device-140C14?style=flat-square" alt="100% On-Device AI" />
@@ -24,6 +24,7 @@
 
 Get the latest signed release APK and its SHA-256 checksum from the [GitHub Releases](https://github.com/NandiVardhan2007/Tokito/releases/latest) page.
 
+- **Updates:** from 1.5.3 on, Tokito offers new versions itself
 - **Minimum Android:** 8.0 Oreo (`API 26`)
 - **Target SDK:** `API 36` (`compileSdk 37`)
 - **Size:** under 70 MB. Setup then offers the smart AI (487 MB) and natural voices (145 MB for English and Hindi, 77 MB for Telugu); they download once and work offline
@@ -208,7 +209,7 @@ scripts/test-all.sh                         # everything
 cd agent && npm test                        # laptop agent: 28 tests, ~95 % line coverage
 cd agent && npm run perf                    # sync round trip timing (p50 about 11 ms locally)
 cd agent && npm run accept -- <domain> --simulate   # phone -> laptop enforcement, fails over 10 s
-./gradlew :app:testDebugUnitTest            # Android unit tests (214)
+./gradlew :app:testDebugUnitTest            # Android unit tests (217)
 node scripts/a11y-audit.js                  # accessibility and 360 dp width check on the emulator
 ```
 

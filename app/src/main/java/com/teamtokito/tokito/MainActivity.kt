@@ -172,6 +172,7 @@ class MainActivity : FragmentActivity() {
             return
         }
 
+        com.teamtokito.tokito.update.Updates.onOpen(this)
         setContent {
             val themeController = rememberTokitoThemeController(this)
             val themeConfig = themeController.config

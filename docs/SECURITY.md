@@ -1,6 +1,6 @@
 # Security Model & Cryptography
 
-Tokito is designed around local-first processing: notifications, documents, and AI inference stay on the device. The network is used for the one-time download of the AI and voices, and, if the user turns them on, for encrypted backups, Gmail and laptop sync. Links, QR codes, documents and typed chat are never sent anywhere. Speech is recognized on the phone where Android has an offline pack; there is none for Telugu, so Google's speech service may then use the internet, and the app says so.
+Tokito is designed around local-first processing: notifications, documents, and AI inference stay on the device. The network is used for the one-time download of the AI and voices, a daily look for a newer release on GitHub (can be turned off), and, if the user turns them on, for encrypted backups, Gmail and laptop sync. Links, QR codes, documents and typed chat are never sent anywhere. Speech is recognized on the phone where Android has an offline pack; there is none for Telugu, so Google's speech service may then use the internet, and the app says so.
 
 ## On-Device Data Protection
 

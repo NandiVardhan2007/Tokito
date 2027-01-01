@@ -149,6 +149,8 @@ fun TodayScreen(
             }
         }
 
+        item(key = "update") { com.teamtokito.tokito.ui.components.UpdateCard() }
+
         if (downloads.isNotEmpty()) insetSection(key = "downloads") { rows(downloads.keys.toList(), key = { it.name }) { PackRow(it) } }
 
         commitmentSection("urgent", sUrgent, urgent, sourceNames, onDone, headerAction = sSeeAll to onOpenUrgent)

@@ -865,4 +865,19 @@
     <string name="lg_risk_low">తక్కువ</string>
     <string name="lg_risk_medium">మధ్యస్థం</string>
     <string name="lg_risk_high">ఎక్కువ</string>
+    <string name="up_available">Tokito %1$s వచ్చింది</string>
+    <string name="up_stays">%1$s. మీ డేటా, డౌన్‌లోడ్‌లు అలాగే ఉంటాయి.</string>
+    <string name="up_get">అప్‌డేట్ చేయి</string>
+    <string name="up_loading">అప్‌డేట్ డౌన్‌లోడ్ అవుతోంది…</string>
+    <string name="up_ready">డౌన్‌లోడ్, తనిఖీ పూర్తయ్యాయి. మీ డేటా అలాగే ఉంటుంది.</string>
+    <string name="up_install">ఇన్‌స్టాల్ చేయి</string>
+    <string name="up_allow">Tokito అప్‌డేట్‌లు ఇన్‌స్టాల్ చేయవచ్చా అని Android ఒకసారి అడుగుతుంది. అనుమతించి, తిరిగి వచ్చి ఇన్‌స్టాల్ చేయి నొక్కండి.</string>
+    <string name="up_not_installed">Android అప్‌డేట్‌ను ఇన్‌స్టాల్ చేయలేదు. మళ్ళీ ప్రయత్నించండి లేదా GitHub నుండి తీసుకోండి.</string>
+    <string name="up_interrupted">కనెక్షన్ తెగిపోయింది. ఆగిన చోటు నుండి కొనసాగించడానికి అప్‌డేట్ చేయి నొక్కండి.</string>
+    <string name="up_check">అప్‌డేట్‌ల కోసం చూడు</string>
+    <string name="up_checking">కొత్త వెర్షన్ కోసం చూస్తోంది…</string>
+    <string name="up_latest">మీ దగ్గర తాజా వెర్షన్ ఉంది</string>
+    <string name="up_unreachable">GitHub ను చేరుకోలేకపోయాం. ఇంటర్నెట్ చూసి మళ్ళీ ప్రయత్నించండి.</string>
+    <string name="up_auto">అప్‌డేట్‌ల కోసం తానే చూడు</string>
+    <string name="up_auto_d">రోజుకు ఒకసారి, GitHub నుండి. మీ గురించి ఏమీ పంపబడదు. ఇన్‌స్టాల్ ఎప్పుడూ మీ అనుమతితోనే.</string>
 </resources>

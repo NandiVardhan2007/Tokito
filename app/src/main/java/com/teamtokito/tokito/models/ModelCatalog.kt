@@ -103,6 +103,13 @@ object ModelCatalog {
     fun getActiveModelPath(context: Context): String? =
         getActiveModelId(context).takeIf { !getModelById(it)!!.isRuleBased }?.let { getModelFile(context, it).absolutePath }
 
+    /**
+     * The model that reads tasks out of messages: ours whenever it is here, even next to Plus. Plus chats better but invents
+     * tasks: in 21 of 50 everyday messages, ours in 1 (docs/METRICS.md).
+     */
+    fun getTaskModelPath(context: Context): String? =
+        if (Downloads.isInstalled(context, Pack.Ai)) Pack.Ai.file(context, Pack.Ai.files.single().name).absolutePath else getActiveModelPath(context)
+
     fun maxContextTokensFor(modelId: String?, requestedLimit: Int? = null): Int {
         val modelMax = getModelById(modelId.orEmpty())?.contextLengthTokens ?: 1280
         return if (requestedLimit != null && requestedLimit > 0) minOf(modelMax, requestedLimit).coerceAtLeast(512) else modelMax

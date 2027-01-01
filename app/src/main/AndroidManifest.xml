@@ -21,8 +21,11 @@
     <uses-permission android:name="com.android.alarm.permission.SET_ALARM"/>
     <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM"/>
 
-    <!-- Internet: only for optional encrypted backups and for Gmail when the user connects them. Links, QR codes, documents, chat and the AI model all work offline. -->
+    <!-- Internet: to download the AI, the voices and updates, and for backup, Gmail and laptop sync when the user turns them on. Links, QR codes, documents and typed chat never use it. -->
     <uses-permission android:name="android.permission.INTERNET"/>
+
+    <!-- In-app updates: Android still asks before each install and refuses another signing key. -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES"/>
 
     <uses-feature android:name="android.hardware.telephony" android:required="false"/>
 
@@ -108,6 +111,8 @@
                 <data android:scheme="com.teamtokito.tokito" android:path="/oauth2redirect" />
             </intent-filter>
         </activity>
+
+        <receiver android:name=".update.UpdateReceiver" android:exported="false" />
 
         <!-- ScanGuard live QR/link/UPI scanner -->
         <activity

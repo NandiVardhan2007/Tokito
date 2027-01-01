@@ -138,10 +138,11 @@ object Downloads {
     private fun workName(pack: Pack) = "pack-${pack.name}"
 }
 
+/** A download that trying again will not fix, with the reason to show. */
+internal class Refused(@StringRes val reason: Int) : Exception()
+
 /** Fetches one pack, file by file, continuing where a partial file ends. A file gets its name only after its hash matched. */
 class DownloadWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
-    private class Refused(@StringRes val reason: Int) : Exception()
-
     override suspend fun doWork(): Result = withContext(Dispatchers.IO) {
         val pack = Pack.entries.firstOrNull { it.name == inputData.getString(PACK) } ?: return@withContext Result.failure()
         try {
@@ -149,7 +150,7 @@ class DownloadWorker(context: Context, params: WorkerParameters) : CoroutineWork
             var before = 0L
             for (file in pack.files) {
                 val target = pack.file(applicationContext, file.name)
-                if (target.length() != file.finalBytes) fetch(pack, file, target, before)
+                if (target.length() != file.finalBytes) fetchFile(file, target, ::isStopped) { done -> Downloads.report(pack, DownloadState.Running(before + done, pack.bytes)) }
                 before += file.bytes
             }
             if (pack == Pack.Ai) ModelCatalog.retiredFile(applicationContext).delete()
@@ -165,47 +166,48 @@ class DownloadWorker(context: Context, params: WorkerParameters) : CoroutineWork
         }
     }
 
-    private fun fetch(pack: Pack, file: RemoteFile, target: File, before: Long) {
-        val part = File(target.path + Downloads.PARTIAL)
-        if (part.length() > file.bytes) part.delete()
-        if (target.parentFile!!.usableSpace < file.bytes - part.length() + SPARE) throw Refused(R.string.pk_no_space)
-        if (part.length() < file.bytes) {
-            val connection = URL(file.url).openConnection() as HttpURLConnection
-            try {
-                connection.connectTimeout = 20_000
-                connection.readTimeout = 30_000
-                if (part.length() > 0) connection.setRequestProperty("Range", "bytes=${part.length()}-")
-                val code = connection.responseCode
-                if (code in 400..499 && code != 408 && code != 429) throw Refused(R.string.pk_failed)
-                if (code != 200 && code != 206) throw IOException("server answered $code")
-                connection.inputStream.use { input ->
-                    FileOutputStream(part, code == 206).use { out ->
-                        var done = if (code == 206) part.length() else 0L
-                        val buffer = ByteArray(1 shl 16)
-                        var told = 0L
-                        while (true) {
-                            val n = input.read(buffer)
-                            if (n < 0) break
-                            if (isStopped) throw IOException("stopped")
-                            out.write(buffer, 0, n)
-                            done += n
-                            if (done > file.bytes) break
-                            if (System.nanoTime() - told > 200_000_000L) { told = System.nanoTime(); Downloads.report(pack, DownloadState.Running(before + done, pack.bytes)) }
-                        }
-                    }
-                }
-            } finally { connection.disconnect() }
-        }
-        if (part.length() < file.bytes) throw IOException("connection ended early")
-        if (part.length() != file.bytes || sha256(part) != file.sha256) { part.delete(); throw Refused(R.string.pk_failed) }
-        if (file.tail.isNotEmpty()) part.appendBytes(file.tail)
-        target.delete()
-        if (!part.renameTo(target)) throw IOException("could not save ${target.name}")
-    }
-
     companion object {
         const val PACK = "pack"
         private const val SPARE = 64L * 1024 * 1024
+
+        /** Fetches [file] to [target], continuing a part left by an earlier try. */
+        internal fun fetchFile(file: RemoteFile, target: File, stopped: () -> Boolean, onProgress: (Long) -> Unit) {
+            val part = File(target.path + Downloads.PARTIAL)
+            if (part.length() > file.bytes) part.delete()
+            if (target.parentFile!!.usableSpace < file.bytes - part.length() + SPARE) throw Refused(R.string.pk_no_space)
+            if (part.length() < file.bytes) {
+                val connection = URL(file.url).openConnection() as HttpURLConnection
+                try {
+                    connection.connectTimeout = 20_000
+                    connection.readTimeout = 30_000
+                    if (part.length() > 0) connection.setRequestProperty("Range", "bytes=${part.length()}-")
+                    val code = connection.responseCode
+                    if (code in 400..499 && code != 408 && code != 429) throw Refused(R.string.pk_failed)
+                    if (code != 200 && code != 206) throw IOException("server answered $code")
+                    connection.inputStream.use { input ->
+                        FileOutputStream(part, code == 206).use { out ->
+                            var done = if (code == 206) part.length() else 0L
+                            val buffer = ByteArray(1 shl 16)
+                            var told = 0L
+                            while (true) {
+                                val n = input.read(buffer)
+                                if (n < 0) break
+                                if (stopped()) throw IOException("stopped")
+                                out.write(buffer, 0, n)
+                                done += n
+                                if (done > file.bytes) break
+                                if (System.nanoTime() - told > 200_000_000L) { told = System.nanoTime(); onProgress(done) }
+                            }
+                        }
+                    }
+                } finally { connection.disconnect() }
+            }
+            if (part.length() < file.bytes) throw IOException("connection ended early")
+            if (part.length() != file.bytes || sha256(part) != file.sha256) { part.delete(); throw Refused(R.string.pk_failed) }
+            if (file.tail.isNotEmpty()) part.appendBytes(file.tail)
+            target.delete()
+            if (!part.renameTo(target)) throw IOException("could not save ${target.name}")
+        }
 
         internal fun sha256(file: File): String {
             val digest = MessageDigest.getInstance("SHA-256")

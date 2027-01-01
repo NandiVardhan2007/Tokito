@@ -26,16 +26,18 @@ Measured earlier on the same phone, app 1.3.8 debug build, December 2026:
 
 The phone-format files themselves, run on a computer, on 172 messages kept out of training. 97 were written by us, 75 are real messages from public sets, nearly all English.
 
-| | Original Qwen3.5-0.8B | Trained by us |
-|---|---|---|
-| **Fully right** | 66% | **91%** |
-| On the 75 real messages | 69% | 89% |
-| Tasks noticed | 43 of 81 | 74 of 81 |
-| ... Hindi | 2 of 9 | 9 of 9 |
-| ... Telugu | 0 of 9 | 9 of 9 |
-| ... Hindi or Telugu in English letters | 6 of 18 | 17 of 18 |
-| Tasks invented | 12 of 91 | 2 of 91 |
-| Right tool picked | 13 of 18 | 18 of 18 |
+| | Original Qwen3.5-0.8B | Trained by us, 487 MB | Plus: Gemma 4 E2B, 2.5 GB |
+|---|---|---|---|
+| **Fully right** | 66% | **91%** | 81% |
+| On the 75 real messages | 69% | 89% | 69% |
+| Tasks noticed | 43 of 81 | 74 of 81 | 81 of 81 |
+| ... Hindi | 2 of 9 | 9 of 9 | 9 of 9 |
+| ... Telugu | 0 of 9 | 9 of 9 | 9 of 9 |
+| ... Hindi or Telugu in English letters | 6 of 18 | 17 of 18 | 18 of 18 |
+| Tasks invented | 12 of 91 | 2 of 91 | 24 of 91 |
+| Right tool picked | 13 of 18 | 18 of 18 | 18 of 18 |
+
+Plus misses nothing but makes tasks out of ordinary messages, so ours reads messages even where Plus is installed, and Plus does the chatting. We did not measure chat quality; Plus is preferred there because it is the far larger model.
 
 "Fully right" means the task, its time, and nothing invented. Repeat it with `ml/llm/test_model_file.py`. The groups are small: a difference of one or two messages is noise.
 

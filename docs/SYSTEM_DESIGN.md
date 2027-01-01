@@ -37,6 +37,7 @@ Solid arrows always apply. Dotted ones are off until the person turns them on.
 
 | Leaves the phone | When | What the other side can read |
 |---|---|---|
+| Looking for an update | Once a day when the app opens, unless turned off | GitHub sees an ordinary request for the latest release. No content, no account, no identifier of ours. |
 | Model and voice downloads | Once, when chosen | The usual download request. No content of yours. |
 | Speech in Telugu, or another language your phone has no offline pack for | While listening in voice mode, with a notice on screen | Google's speech service on the phone may send the sound to Google. Google offers no offline pack for Telugu. |
 | Mail | After connecting Gmail | Google already has it. Tokito talks to Google directly. |
@@ -160,7 +161,7 @@ flowchart LR
 | Job | Model | Size | Where |
 |---|---|---|---|
 | Find tasks, chat, pick tools | Qwen3.5-0.8B, [trained by us](https://huggingface.co/nandivardhandev/tokito-qwen3.5-0.8b), mixed 4/8-bit | 487 MB | Downloaded |
-| The same for strong phones, optional | Gemma 4 E2B | 2.5 GB | Downloaded |
+| Chat on strong phones, optional. Ours still finds the tasks, because Gemma invents more of them. | Gemma 4 E2B ("Plus") | 2.5 GB | Downloaded |
 | Phishing links | Our own, letters and hashed pieces | 4.9 MB | In the app |
 | Scam wording | Our own | 1 MB | In the app |
 | Category and urgency | Model2Vec with LAYA | 4 MB | In the app |
@@ -219,11 +220,29 @@ The database (Room, version 11) is encrypted with SQLCipher. Its random passphra
 | Someone else holding the phone | App lock, roles, screenshots blocked on sensitive pages | An unlocked phone without app lock |
 | Stolen backup | Encrypted on the phone, key derived from the password | A weak password |
 | Tampered model file | Exact commit and SHA-256 are part of the signed app | |
+| False update | SHA-256, then Android's check of our signing key | A stolen signing key |
 | Another app calling the link page | Accepts web links only | |
 
 ## 11. Building and releasing
 
 `main` is tested on every push. A tag `vX.Y.Z` that matches `gradle.properties` builds the APK on GitHub, signs it with the release key from the repository's secrets, checks the signature, and publishes it with a checksum. See [RELEASING.md](RELEASING.md).
+
+### Updates inside the app
+
+```mermaid
+flowchart LR
+    O[App opens,<br/>at most once a day] --> G[Latest GitHub release]
+    G -- newer --> C[Card on Today: what changed]
+    C -- "Update tapped" --> D[Download, can continue after a break]
+    D --> H{Size and SHA-256<br/>as GitHub states?}
+    H -- no --> X[Deleted]
+    H -- yes --> A[Android asks the person]
+    A --> K{Signed with<br/>our key?}
+    K -- no --> R[Refused by Android]
+    K -- yes --> N[New version, data kept]
+```
+
+Nothing is downloaded or installed without a tap. The last check is Android's own: even a release placed on GitHub by someone else could not replace the app without our signing key. Google Play Protect may ask to scan a version it has not seen.
 
 ## 12. Trade-offs we accepted
 

@@ -1,5 +1,8 @@
 package com.teamtokito.tokito.ui.screens
 
+import com.teamtokito.tokito.update.Updates
+import com.teamtokito.tokito.update.UpdateState
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.teamtokito.tokito.R
 import com.teamtokito.tokito.ui.T
 import androidx.compose.ui.semantics.*
@@ -639,17 +642,36 @@ fun SettingsScreen(
                         icon = AppleSymbols.ArrowCounterClockwise, iconTint = colors.info, onClick = onReplayOnboarding
                     )
                 }
-                entry("version", "about", "tokito", "version") {
+                entry("version", "about", "tokito", "version", "update", T.s(R.string.up_check)) {
+                    val update by Updates.state.collectAsStateWithLifecycle()
                     InsetRow(
                         title = "Tokito",
-                        subtitle = T.s(R.string.st_assistant),
+                        subtitle = T.s(when (update) {
+                            UpdateState.Checking -> R.string.up_checking
+                            UpdateState.Latest -> R.string.up_latest
+                            UpdateState.Unreachable -> R.string.up_unreachable
+                            else -> R.string.up_check
+                        }),
+                        subtitleLines = 3,
                         leading = {
                             TokitoLogo(Modifier.size(44.dp))
                         },
-                        value = T.s(R.string.st_version, com.teamtokito.tokito.BuildConfig.VERSION_NAME)
+                        value = T.s(R.string.st_version, com.teamtokito.tokito.BuildConfig.VERSION_NAME),
+                        onClick = { Updates.check(context) }
+                    )
+                }
+                entry("autoupdate", "update", "automatic", T.s(R.string.up_auto)) {
+                    var auto by remember { mutableStateOf(Updates.isAutomatic(context)) }
+                    InsetRow(
+                        title = T.s(R.string.up_auto),
+                        subtitle = T.s(R.string.up_auto_d),
+                        subtitleLines = 4,
+                        icon = AppleSymbols.CloudDownload, iconTint = colors.info,
+                        trailing = { com.teamtokito.tokito.ui.components.SquishSwitch(checked = auto, onCheckedChange = { auto = it; Updates.setAutomatic(context, it) }) }
                     )
                 }
         }
+        item(key = "update-offer") { com.teamtokito.tokito.ui.components.UpdateCard() }
 
         if (shown == 0) {
             item(key = "settings-empty") {

@@ -27,6 +27,7 @@ Tokito/
 │           │   ├── screens/     TodayScreen, AskScreen, LibraryScreen, RemindersScreen, TraceScreen, ProtectionScreen, SettingsScreen, onboarding, splash and more
 │           │   ├── settings/    ProfileScreen, DocumentViewerScreen
 │           │   └── theme/       TokitoColors (dark and light, and the five pastels), TokitoThemeConfig, Type, Theme
+│           ├── update/          Updates: looks for, downloads, checks and hands over new versions
 │           └── vision/          VisualContextExtractor for camera OCR queries
 └── docs/                        Project architecture, security, and setup documentation
 ```
