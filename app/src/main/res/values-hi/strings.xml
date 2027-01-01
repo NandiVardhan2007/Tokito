@@ -432,7 +432,7 @@
     <string name="vm_no_mic">वॉइस मोड के लिए माइक्रोफ़ोन की अनुमति दें।</string>
     <string name="vm_no_stt">इस फ़ोन में वाक् पहचान सेवा नहीं है।</string>
     <string name="vm_didnt_catch">मैं समझ नहीं पाया। फिर कोशिश करने के लिए छुएँ।</string>
-    <string name="vm_network">यह भाषा अभी आपके फ़ोन पर नहीं है। Android सेटिंग्स में इसका ऑफ़लाइन स्पीच पैक जोड़ें।</string>
+    <string name="vm_network">यह भाषा समझने के लिए मुझे इंटरनेट चाहिए। कनेक्ट करके फिर कोशिश करें।</string>
     <string name="vm_error">क्षमा करें, कुछ गड़बड़ हो गई।</string>
     <string name="vm_voices_h">वॉइस मोड की आवाज़ें</string>
     <string name="vm_voices_f">Tokito उत्तर की भाषा में बोलता है। सुनने के लिए किसी आवाज़ को छुएँ। सभी आवाज़ें इसी फ़ोन पर चलती हैं।</string>

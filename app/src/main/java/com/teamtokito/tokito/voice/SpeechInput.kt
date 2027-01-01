@@ -10,8 +10,8 @@ import android.speech.SpeechRecognizer
 
 /**
  * Listens once for what the user says, in English, Hindi or Telugu. Use from the main thread only.
- * The on-device recognizer is used where Android has one for that language, otherwise the phone's default
- * recognizer, asked to prefer its offline engine.
+ * The on-device recognizer is used where Android has one for that language. Google offers none for Telugu, so there the
+ * phone's default recognizer listens, which needs the internet; the person is told.
  */
 class SpeechInput(
     private val context: Context,
@@ -36,7 +36,7 @@ class SpeechInput(
             .putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
             .putExtra(RecognizerIntent.EXTRA_LANGUAGE, lang.speechTag)
             .putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
-            .putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, true)
+            .putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, onDevice) // the default recognizer fails on Telugu when held offline
             .putExtra(RecognizerIntent.EXTRA_CALLING_PACKAGE, context.packageName)
         recognizer = r
         r.setRecognitionListener(object : RecognitionListener {

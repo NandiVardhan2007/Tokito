@@ -434,7 +434,7 @@
     <string name="vm_no_mic">Allow the microphone to use voice mode.</string>
     <string name="vm_no_stt">This phone has no speech recognition service.</string>
     <string name="vm_didnt_catch">I didn\'t catch that. Tap to try again.</string>
-    <string name="vm_network">This language isn\'t on your phone yet. Add its offline speech pack in Android settings.</string>
+    <string name="vm_network">I need the internet to understand this language. Connect and try again.</string>
     <string name="vm_error">Sorry, something went wrong.</string>
     <string name="vm_voices_h">Voice mode voices</string>
     <string name="vm_voices_f">Tokito speaks in the language of the answer. Tap a voice to hear it. All voices run on this phone.</string>

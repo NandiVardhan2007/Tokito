@@ -11,7 +11,7 @@
 
 <p align="center">
   <a href="https://github.com/NandiVardhan2007/Tokito/releases/latest">
-    <img src="https://img.shields.io/badge/release-v1.5.1-9C8CFF?style=flat-square" alt="Release v1.5.1" />
+    <img src="https://img.shields.io/badge/release-v1.5.2-9C8CFF?style=flat-square" alt="Release v1.5.2" />
   </a>
   <img src="https://img.shields.io/badge/Android-API%2026%2B-5B5BFF?style=flat-square" alt="Android API 26+" />
   <img src="https://img.shields.io/badge/AI-100%25%20On--Device-140C14?style=flat-square" alt="100% On-Device AI" />

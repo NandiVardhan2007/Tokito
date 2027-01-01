@@ -38,6 +38,7 @@ Solid arrows always apply. Dotted ones are off until the person turns them on.
 | Leaves the phone | When | What the other side can read |
 |---|---|---|
 | Model and voice downloads | Once, when chosen | The usual download request. No content of yours. |
+| Speech in Telugu, or another language your phone has no offline pack for | While listening in voice mode, with a notice on screen | Google's speech service on the phone may send the sound to Google. Google offers no offline pack for Telugu. |
 | Mail | After connecting Gmail | Google already has it. Tokito talks to Google directly. |
 | Backup | After signing in and setting a password | Encrypted data and the public parameters of the key derivation |
 | Blocked sites | After pairing a laptop | The laptop learns which sites to block. Messages are encrypted and signed. |

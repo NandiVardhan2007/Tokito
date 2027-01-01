@@ -432,7 +432,7 @@
     <string name="vm_no_mic">వాయిస్ మోడ్ కోసం మైక్రోఫోన్‌ను అనుమతించండి.</string>
     <string name="vm_no_stt">ఈ ఫోన్‌లో స్పీచ్ రికగ్నిషన్ సేవ లేదు.</string>
     <string name="vm_didnt_catch">నాకు అర్థం కాలేదు. మళ్ళీ ప్రయత్నించడానికి నొక్కండి.</string>
-    <string name="vm_network">ఈ భాష ఇంకా మీ ఫోన్‌లో లేదు. Android సెట్టింగ్స్‌లో దాని ఆఫ్‌లైన్ స్పీచ్ ప్యాక్‌ను జోడించండి.</string>
+    <string name="vm_network">ఈ భాష అర్థం చేసుకోవడానికి నాకు ఇంటర్నెట్ కావాలి. కనెక్ట్ చేసి మళ్ళీ ప్రయత్నించండి.</string>
     <string name="vm_error">క్షమించండి, ఏదో తప్పు జరిగింది.</string>
     <string name="vm_voices_h">వాయిస్ మోడ్ స్వరాలు</string>
     <string name="vm_voices_f">Tokito సమాధానం భాషలో మాట్లాడుతుంది. వినడానికి స్వరాన్ని నొక్కండి. అన్ని స్వరాలు ఈ ఫోన్‌లోనే నడుస్తాయి.</string>

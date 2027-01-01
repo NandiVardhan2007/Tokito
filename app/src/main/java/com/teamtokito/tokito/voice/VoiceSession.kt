@@ -32,7 +32,7 @@ class VoiceSession(
     var reply by mutableStateOf(""); private set
     var level by mutableFloatStateOf(0f); private set
     var note by mutableStateOf<String?>(null); private set
-    var voice by mutableStateOf(VoiceCatalog.find(VoiceCatalog.listeningLang(context), VoiceCatalog.gender(context))); private set
+    var voice by mutableStateOf(VoiceCatalog.find(VoiceCatalog.spokenLang(context), VoiceCatalog.gender(context))); private set
 
     /** Earlier turns of this conversation, so follow-ups ("and tomorrow?") reach the LLM with context. */
     private val history = mutableListOf<ChatHistoryEntity>()
@@ -49,6 +49,7 @@ class VoiceSession(
 
     /** Picks the language to listen for and answer in, and with it the matching neural voice. */
     fun setLang(l: VoiceLang) {
+        VoiceCatalog.setSpokenLang(context, l)
         voice = VoiceCatalog.find(l, voice.gender)
         if (phase == VoicePhase.Listening) listen()
     }

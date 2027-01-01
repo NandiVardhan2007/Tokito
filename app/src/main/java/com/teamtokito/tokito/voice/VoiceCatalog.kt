@@ -49,6 +49,13 @@ object VoiceCatalog {
     }
 
     private const val PREFS = "tokito_prefs"
+
+    /** The language last chosen in voice mode, else the one to expect. */
+    fun spokenLang(context: Context): VoiceLang {
+        val saved = context.getSharedPreferences(PREFS, 0).getString("voice_lang", null)
+        return VoiceLang.entries.firstOrNull { it.code == saved } ?: listeningLang(context)
+    }
+    fun setSpokenLang(context: Context, l: VoiceLang) = context.getSharedPreferences(PREFS, 0).edit().putString("voice_lang", l.code).apply()
     fun gender(context: Context): VoiceGender =
         if (context.getSharedPreferences(PREFS, 0).getString("voice_gender", "f") == "m") VoiceGender.Male else VoiceGender.Female
     fun setGender(context: Context, g: VoiceGender) = context.getSharedPreferences(PREFS, 0).edit().putString("voice_gender", g.key).apply()
