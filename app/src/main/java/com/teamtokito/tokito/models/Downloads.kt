@@ -37,10 +37,10 @@ private const val SUPERTONIC = "$HF/csukuangfj2/sherpa-onnx-supertonic-3-tts-int
 
 /** What the app fetches after install, so the APK itself stays small. Everything works without these, only less well. */
 enum class Pack(@StringRes val title: Int, @StringRes val about: Int, val dir: String, val files: List<RemoteFile>) {
-    /** Qwen 3.5 0.8B (Apache-2.0). */
+    /** Qwen 3.5 0.8B (Apache-2.0), trained by us to find tasks in English, Hindi and Telugu messages: ml/llm. */
     Ai(
         R.string.pk_ai, R.string.pk_ai_d, "models",
-        listOf(RemoteFile("qwen3.5-0.8b-mixed48.litertlm", "$HF/litert-community/Qwen3.5-0.8B/resolve/c35e1d1b0a855f085b3ddd970061b0a409293c47/Qwen3.5-0.8B_mixed48_h1024.litertlm", 486_539_264, "61c65dbcaa86461184df1b60a82941c5d3e65fb535411d1b2192ccf222e98b35"))
+        listOf(RemoteFile("tokito-qwen3.5-0.8b.litertlm", "$HF/nandivardhandev/tokito-qwen3.5-0.8b/resolve/0da869f09d0add97eba1225b00ba4fb25ff03362/tokito.litertlm", 486_588_416, "8b5e0d9f79eb942ba73aadc7650e4502bafaff38c79aeafbb37a8c490715aeaa"))
     ),
     /** Supertonic 3 (OpenRAIL-M): natural English and Hindi, women and men, in one model. */
     Voices(
@@ -122,7 +122,10 @@ object Downloads {
 
     suspend fun remove(context: Context, pack: Pack) {
         cancel(context, pack)
-        withContext(Dispatchers.IO) { pack.files.forEach { pack.file(context, it.name).delete() } }
+        withContext(Dispatchers.IO) {
+            pack.files.forEach { pack.file(context, it.name).delete() }
+            if (pack == Pack.Ai) ModelCatalog.retiredFile(context).delete()
+        }
         changed(context, pack)
     }
 
@@ -149,6 +152,7 @@ class DownloadWorker(context: Context, params: WorkerParameters) : CoroutineWork
                 if (target.length() != file.finalBytes) fetch(pack, file, target, before)
                 before += file.bytes
             }
+            if (pack == Pack.Ai) ModelCatalog.retiredFile(applicationContext).delete()
             Downloads.changed(applicationContext, pack)
             Downloads.report(pack, null)
             Result.success()

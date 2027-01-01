@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="docs/tokito.png" alt="Tokito" width="88" height="88" />
+  <img src="docs/banner.webp" alt="Tokito: catches deadlines, stops scams, on your phone" />
 </p>
 
 <h1 align="center">Tokito</h1>
@@ -11,7 +11,7 @@
 
 <p align="center">
   <a href="https://github.com/NandiVardhan2007/Tokito/releases/latest">
-    <img src="https://img.shields.io/badge/release-v1.5.0-9C8CFF?style=flat-square" alt="Release v1.5.0" />
+    <img src="https://img.shields.io/badge/release-v1.5.1-9C8CFF?style=flat-square" alt="Release v1.5.1" />
   </a>
   <img src="https://img.shields.io/badge/Android-API%2026%2B-5B5BFF?style=flat-square" alt="Android API 26+" />
   <img src="https://img.shields.io/badge/AI-100%25%20On--Device-140C14?style=flat-square" alt="100% On-Device AI" />
@@ -36,7 +36,7 @@ Get the latest signed release APK and its SHA-256 checksum from the [GitHub Rele
 - **Notification Capture & Task Extraction** — `NotificationCaptureService` deduplicates incoming notifications, filters noise (`NotificationFilter`), classifies category and urgency (`LayaDecisionEngine`), and extracts structured tasks (`what`, `when`, `who`, `category`, `urgency`) locally via the LiteRT-LM model once downloaded, with a built-in rule-based fallback.
 - **Offline Scam, Phishing & Link Protection**
   - `LinkScanner` checks URLs and `upi://` payment links locally for homographs, `@` userinfo tricks, raw IP hosts, brand typosquatting, and suspicious collect requests.
-  - `ThreatHostList` runs a binary search against a bundled offline snapshot of ~390,000 known phishing hosts (`threat-hosts.bin`) without sending any URL to a server.
+  - `ThreatHostList` runs a binary search against a bundled offline snapshot of 401,093 known phishing hosts (`threat-hosts.bin`) without sending any URL to a server.
   - `PromptInjectionGuard` keeps text that gives orders to an AI away from the language model.
   - `PhishModel` scores messages (`msg.tflite`) and links (`url.tflite`) with two models trained for this app; see [ml/README.md](ml/README.md).
   - **Tokito Trace** groups scams that reuse a phone number, site or UPI ID into one campaign, with the evidence and one block action. It keeps numbers, sites and times, never the message text.
@@ -54,12 +54,26 @@ All inference runs locally on the device.
 
 | Component | Model / Artifact | Size | Role |
 |---|---|---|---|
-| Local Language Model | `qwen3.5-0.8b-mixed48.litertlm` (LiteRT-LM) | ~464 MB | Task extraction & offline chat |
+| Local Language Model | Qwen3.5-0.8B, [trained by us](https://huggingface.co/nandivardhandev/tokito-qwen3.5-0.8b) for English, Hindi and Telugu messages (LiteRT-LM) | 487 MB, downloaded | Task extraction & offline chat |
 | Semantic Embeddings | `Model2Vec` (`m2v_weights.bin`, `m2v_vocab.txt`) | ~3.8 MB | Decision engine |
 | Scam message model | `phish/msg.tflite` | 1.0 MB | Scores message wording (English, Hindi, Telugu) |
 | Phishing link model | `phish/url.tflite` | 4.8 MB | Scores links the rules and list pass |
 | Offline Phishing List | `threat-hosts.bin` (sorted SHA-256 prefixes) | ~3.0 MB | Instant offline host lookup |
 | Document & Camera OCR | Google ML Kit Text Recognition | Bundled | ID parsing & visual queries |
+
+---
+
+## Documentation
+
+| Document | What it answers |
+|---|---|
+| [System design](docs/SYSTEM_DESIGN.md) | How the whole works, why, and what happens when something fails |
+| [Metrics](docs/METRICS.md) | What we measured on a real phone, and what we did not |
+| [Architecture](docs/ARCHITECTURE.md) | Where things are in the code |
+| [Security](docs/SECURITY.md) | Encryption and its limits |
+| [Training](ml/README.md) | How our models were made and tested |
+| [Setup](docs/SETUP.md), [Releasing](docs/RELEASING.md) | Building and publishing the app |
+| [Evidence](EVIDENCE.md), [Demo](DEMO.md) | Proof, and a walk-through |
 
 ---
 
@@ -81,7 +95,7 @@ Tokito/
 ├── app/         Android application (Kotlin, Jetpack Compose, Room, SQLCipher, LiteRT-LM, TFLite, Tink)
 ├── agent/       Laptop agent (Node.js) that enforces blocked domains over a paired LAN link
 ├── ml/          Training code and metrics for the URL and message scam models
-├── docs/        Architecture, security model, setup guide, release instructions, and evidence/ (measurements and screenshots)
+├── docs/        System design, metrics, architecture, security model, setup guide, release instructions, and evidence/
 ├── scripts/     Utility scripts (start, tests, accessibility audit, rebuilding the offline phishing host list)
 ├── benchmark/   Battery and performance measurement scripts (PowerShell)
 ├── tools/       notify-probe: small Android app that posts test notifications for latency checks
@@ -194,7 +208,7 @@ scripts/test-all.sh                         # everything
 cd agent && npm test                        # laptop agent: 28 tests, ~95 % line coverage
 cd agent && npm run perf                    # sync round trip timing (p50 about 11 ms locally)
 cd agent && npm run accept -- <domain> --simulate   # phone -> laptop enforcement, fails over 10 s
-./gradlew :app:testDebugUnitTest            # Android unit tests (197)
+./gradlew :app:testDebugUnitTest            # Android unit tests (214)
 node scripts/a11y-audit.js                  # accessibility and 360 dp width check on the emulator
 ```
 

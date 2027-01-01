@@ -20,7 +20,9 @@ enum class Pastel(val base: Color, val light: Color, val mid: Color, val deep: C
     Yellow(Color(0xFFFFE58F), Color(0xFFFFDB57), Color(0xFFFFC62E), Color(0xFFFF9A1F)),
     Mint(Color(0xFFC3F2E8), Color(0xFFA4EBE0), Color(0xFF7FE3DC), Color(0xFF35CFCF)),
     Pink(Color(0xFFFBD3F3), Color(0xFFF9BBEA), Color(0xFFF49BE4), Color(0xFFE866D8)),
-    Peach(Color(0xFFFCD3AE), Color(0xFFFBC08E), Color(0xFFF8A56B), Color(0xFFF07F4B))
+    Peach(Color(0xFFFCD3AE), Color(0xFFFBC08E), Color(0xFFF8A56B), Color(0xFFF07F4B)),
+    /** Only for danger, so it never looks like decoration. */
+    Red(Color(0xFFFF8C80), Color(0xFFFF7A6E), Color(0xFFFF6257), Color(0xFFD9182B))
 }
 
 @Immutable

@@ -177,7 +177,7 @@
     <string name="st_roles_sub">యజమాని, కుటుంబ సభ్యుడు, అడ్మిన్</string>
     <string name="st_replay">స్వాగత పర్యటనను మళ్లీ చూడండి</string>
     <string name="lg_on_blocklist">మీ బ్లాక్‌లిస్ట్‌లో ఉంది</string>
-    <string name="lg_block_site">ఈ సైట్‌ను బ్లాక్ చేయి</string>
+    <string name="lg_block_site">సైట్ బ్లాక్ చేయి</string>
     <string name="lg_site_blocked">మీ డివైస్‌లలో బ్లాక్ చేయబడింది</string>
     <string name="lg_ignore">విస్మరించు</string>
     <string name="lg_listen">వినండి</string>
@@ -778,7 +778,6 @@
     <string name="tr_rem_none">రాబోయే రిమైండర్లు ఏవీ లేవు.</string>
     <string name="tr_l_cal">క్యాలెండర్</string>
     <string name="tr_l_rem">రిమైండర్లు</string>
-    <string name="tr_l_scam">మోసాల నుండి రక్షణ</string>
     <string name="tr_scam_signs">**మోసపు సందేశం గుర్తులు:**\n- మిమ్మల్ని తొందరపెడుతుంది లేదా భయపెడుతుంది: \"ఈ రాత్రిలోగా చెల్లించకపోతే కరెంట్ కట్\"\n- OTP, UPI PIN, పాస్‌వర్డ్ లేదా కార్డ్ నంబర్ అడుగుతుంది\n- అధికారిక వెబ్‌సైట్ కాని లింక్ ఉంటుంది\n- మీరు అడగని బహుమతి, రీఫండ్, లోన్ లేదా ఉద్యోగం ఇస్తామంటుంది\n- యాప్ ఇన్‌స్టాల్ చేయమని లేదా స్క్రీన్ షేర్ చేయమని చెబుతుంది\n\n**ఏం చేయాలి:**\n- జవాబు ఇవ్వకండి, డబ్బు పంపకండి, లింక్ తెరవకండి\n- అధికారిక వెబ్‌సైట్ లేదా మీ బిల్లుపై ఉన్న నంబర్‌కు కాల్ చేసి అడగండి\n- భారతదేశంలో డబ్బు పోతే వెంటనే 1930కి కాల్ చేయండి లేదా cybercrime.gov.in లో ఫిర్యాదు చేయండి</string>
     <string name="tc_title">మోసపు ముఠాలు</string>
     <string name="tc_sub">ఒకే ఆధారాలతో కలిసిన మోసాలు</string>
@@ -857,4 +856,13 @@
     <string name="pk_later">తర్వాత</string>
     <string name="pk_ready">ఈ ఫోన్‌లో సిద్ధం</string>
     <string name="pk_remove_q">%1$s ను ఈ ఫోన్ నుంచి తీసేయాలా? మళ్లీ డౌన్‌లోడ్ చేసుకోవచ్చు.</string>
+    <string name="ask_ai_missing">AI ఇంకా ఈ ఫోన్‌లో లేదు, కాబట్టి దీనికి సమాధానం చెప్పలేను. సెట్టింగ్స్‌లోని డౌన్‌లోడ్స్‌లో స్మార్ట్ AI డౌన్‌లోడ్ చేయండి (వై-ఫై మంచిది). అప్పటి వరకు రిమైండర్లు పెట్టగలను, యాప్‌లు తెరవగలను, మీ పనులు చూపగలను.</string>
+    <string name="ask_ai_no_reply">సమాధానం రాయలేకపోయాను. వేరే విధంగా అడగండి లేదా కొత్త చాట్ మొదలుపెట్టండి.</string>
+    <string name="lg_say_danger">ఆగండి! దీన్ని తెరవకండి.</string>
+    <string name="lg_say_caution">ఇది నమ్మదగినదో కాదో తెలియడం లేదు.</string>
+    <string name="lg_say_safe">నాకు బాగానే అనిపిస్తోంది!</string>
+    <string name="lg_risk">ప్రమాదం</string>
+    <string name="lg_risk_low">తక్కువ</string>
+    <string name="lg_risk_medium">మధ్యస్థం</string>
+    <string name="lg_risk_high">ఎక్కువ</string>
 </resources>

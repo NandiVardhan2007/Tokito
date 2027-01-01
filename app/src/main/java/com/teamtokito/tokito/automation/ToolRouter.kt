@@ -41,11 +41,11 @@ object ToolRouter {
         return runCatching { JSONObject(raw.substring(start, end + 1)) }.getOrNull()
     }
 
-    internal enum class Direct { ATTENTION, CALENDAR, REMINDERS, SCAM_SIGNS }
+    internal enum class Direct { ATTENTION, CALENDAR, REMINDERS }
 
     /**
-     * Plain questions about stored things, in the app's three languages, and how to spot a scam: safety advice is
-     * fixed text because a small model gets it wrong. Null for anything else.
+     * Plain questions about what is stored on the phone, in the app's three languages: read from there, because a model would
+     * make entries up. Null for anything else, which the AI answers.
      */
     internal fun directTool(query: String): Direct? {
         val q = query.trim().lowercase()
@@ -58,8 +58,6 @@ object ToolRouter {
                 q.contains("నా క్యాలెండర్‌లో") || q.contains("मेरे कैलेंडर में") -> Direct.CALENDAR
             Regex("\\bwhat\\b.*\\b(needs? my attention|is due|is urgent|do i need to do)\\b").containsMatchIn(q) ||
                 q.contains("నేను చూడాల్సినవి") || q.contains("मुझे किन बातों पर ध्यान") -> Direct.ATTENTION
-            Regex("^how\\b.*\\b(spot|recogni[sz]e|identify|tell|know|detect)\\b.*\\b(scams?|frauds?|phishing)\\b").containsMatchIn(q) ||
-                q.contains("మోసపు సందేశాన్ని ఎలా") || q.contains("ठगी वाला संदेश कैसे") -> Direct.SCAM_SIGNS
             else -> null
         }
     }
@@ -68,7 +66,6 @@ object ToolRouter {
         Direct.REMINDERS -> reminders(context)
         Direct.CALENDAR -> calendar(context)
         Direct.ATTENTION -> attention(context)
-        Direct.SCAM_SIGNS -> reply(T.s(R.string.tr_scam_signs), T.s(R.string.tr_l_scam))
         null -> null
     }
 

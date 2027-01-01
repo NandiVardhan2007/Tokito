@@ -25,4 +25,22 @@ class DownloadsTest {
         val file = File.createTempFile("pack", ".bin").apply { writeText("abc"); deleteOnExit() }
         assertEquals("ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad", DownloadWorker.sha256(file))
     }
+
+    /** Someone who has the AI of 1.5.0 keeps it until the new one is there. */
+    @Test fun theOldModelWorksUntilTheNewOneArrives() {
+        val dir = java.nio.file.Files.createTempDirectory("models").toFile()
+        fun make(name: String, bytes: Long) = java.io.RandomAccessFile(java.io.File(dir, name), "rw").use { it.setLength(bytes) }
+        val id = com.teamtokito.tokito.models.ModelCatalog.ID_QWEN
+        fun installed() = com.teamtokito.tokito.models.ModelCatalog.isInstalledInDir(dir, id)
+        fun name() = com.teamtokito.tokito.models.ModelCatalog.resolveModelFile(dir, id).name
+        try {
+            org.junit.Assert.assertFalse(installed())
+            make("qwen3.5-0.8b-mixed48.litertlm", 486_539_264L)
+            org.junit.Assert.assertTrue(installed())
+            val new = com.teamtokito.tokito.models.Pack.Ai.files.single()
+            make(new.name, new.bytes)
+            org.junit.Assert.assertTrue(installed())
+            org.junit.Assert.assertEquals(new.name, name())
+        } finally { dir.deleteRecursively() }
+    }
 }

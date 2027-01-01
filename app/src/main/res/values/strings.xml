@@ -179,7 +179,7 @@
     <string name="st_roles_sub">Owner, family member, admin</string>
     <string name="st_replay">Replay the welcome tour</string>
     <string name="lg_on_blocklist">On your blocklist</string>
-    <string name="lg_block_site">Block this site</string>
+    <string name="lg_block_site">Block site</string>
     <string name="lg_site_blocked">Blocked on your devices</string>
     <string name="lg_ignore">Ignore</string>
     <string name="lg_listen">Listen</string>
@@ -778,7 +778,6 @@ Don\'t click links or reply. Open Tokito to see why.</string>
     <string name="tr_rem_none">You have no upcoming reminders.</string>
     <string name="tr_l_cal">Calendar</string>
     <string name="tr_l_rem">Reminders</string>
-    <string name="tr_l_scam">Scam safety</string>
     <string name="tr_scam_signs">**Signs of a scam:**\n- It rushes or scares you: \"pay tonight or your power is cut\"\n- It asks for an OTP, UPI PIN, password or card number\n- It has a link that is not the official website\n- It offers a prize, refund, loan or job you did not ask for\n- It tells you to install an app or share your screen\n\n**What to do:**\n- Do not reply, pay or open the link\n- Call the company on the number from its official website or your bill\n- If you lost money in India, call 1930 right away or report at cybercrime.gov.in</string>
     <string name="tc_title">Scam campaigns</string>
     <string name="tc_sub">Scams linked by shared evidence</string>
@@ -857,4 +856,13 @@ Don\'t click links or reply. Open Tokito to see why.</string>
     <string name="pk_later">Later</string>
     <string name="pk_ready">Ready on this phone</string>
     <string name="pk_remove_q">Remove %1$s from this phone? You can download it again.</string>
+    <string name="ask_ai_missing">The AI isn\'t on this phone yet, so I can\'t answer that. Download Smart AI under Settings, Downloads (Wi-Fi is best). Until then I can still set reminders, open apps and show your tasks.</string>
+    <string name="ask_ai_no_reply">I couldn\'t come up with a reply. Try asking in another way, or start a new chat.</string>
+    <string name="lg_say_danger">Stop! Don\'t open this.</string>
+    <string name="lg_say_caution">Hmm, I\'m not sure about this one.</string>
+    <string name="lg_say_safe">Looks fine to me!</string>
+    <string name="lg_risk">Risk</string>
+    <string name="lg_risk_low">Low</string>
+    <string name="lg_risk_medium">Medium</string>
+    <string name="lg_risk_high">High</string>
 </resources>

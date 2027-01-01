@@ -3,19 +3,21 @@ package com.teamtokito.tokito.automation
 import com.teamtokito.tokito.automation.ToolRouter.Direct
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
 
 class ToolRouterDirectTest {
-    /** The suggestions on an empty chat must get a dependable answer in every language, never reach the model. */
-    @Test fun suggestionsNeverReachTheModel() {
+    /** The suggestions about stored things are read from the phone in every language; the one about scams goes to the AI, with facts. */
+    @Test fun suggestionsGoToTheRightPlace() {
         for (dir in listOf("values", "values-te", "values-hi")) {
             val xml = File("src/main/res/$dir/strings.xml").readText()
             fun s(key: String) = Regex("name=\"$key\">(.*?)</string>").find(xml)!!.groupValues[1].replace("\\'", "'")
             assertEquals(dir, Direct.ATTENTION, ToolRouter.directTool(s("ask_q_due")))
             assertEquals(dir, Direct.CALENDAR, ToolRouter.directTool(s("ask_q_cal")))
             assertEquals(dir, Direct.REMINDERS, ToolRouter.directTool(s("ask_q_rem")))
-            assertEquals(dir, Direct.SCAM_SIGNS, ToolRouter.directTool(s("ask_q_scam")))
+            assertNull(dir, ToolRouter.directTool(s("ask_q_scam")))
+            assertTrue(dir, com.teamtokito.tokito.services.ExtractionEngine.SCAM_QUESTION.containsMatchIn(s("ask_q_scam")))
         }
     }
 

@@ -1,0 +1,14 @@
+B1 - Start time, smoothness and memory on a real phone
+Device: motorola edge 50 pro (Snapdragon SM7550, 11.0 GB memory visible to Android), Android 16; official Tokito 1.5.0 from GitHub, freshly installed
+Measured 2027-01-01 over adb, phone charging, web protection and notification access on, AI and voices not downloaded
+
+Cold start, am force-stop, then am start -W, TotalTime (ms):        196 270 171 162 156     median 171
+Warm start, HOME, then am start -W, TotalTime (ms):                  47 55 57 55 55          median 55
+Scrolling the home screen, 8 swipes, dumpsys gfxinfo:                700 frames, 23 janky (3.29%); 50th 9 ms, 90th 14 ms, 95th 17 ms, 99th 22 ms
+Memory after scrolling, dumpsys meminfo, TOTAL PSS:                  145,210 KB (graphics 72,740 KB)
+Memory later in the background, TOTAL PSS:                           147,913 KB
+TotalTime ends at the first frame, which is the splash screen, not the finished home screen.
+
+Functional checks on the same phone and build:
+Fake SBI and fake Paytm link: warning page. IRCTC: opened in Chrome. Scam notification from tools/notify-probe: alert shown within the 5 s the test waited.
+No crash in the log during any of this.

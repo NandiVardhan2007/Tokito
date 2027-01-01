@@ -1,18 +1,18 @@
 # Evidence
 
-Proof of what was built and how it was checked. Every figure below comes from a command run in this repository on 20 December 2026 or from a file committed to it. Commands are listed so each result can be reproduced.
+Proof of what was built and how it was checked. Every figure comes from a command run in this repository, on the date given with it, or from a file committed to it. Speed, memory and accuracy are in [docs/METRICS.md](docs/METRICS.md), the design in [docs/SYSTEM_DESIGN.md](docs/SYSTEM_DESIGN.md). Commands are listed so each result can be reproduced.
 
 ## Project
 
 | Item | Value |
 |---|---|
 | App | Tokito, an on-device AI assistant and security sentry for Android |
-| Version | 1.3.8 (`tokito.versionName` in `gradle.properties`, versionCode 10308) |
+| Version | `tokito.versionName` in `gradle.properties` |
 | Application ID | `com.teamtokito.tokito` |
 | SDK levels | minSdk 26, targetSdk 36, compileSdk 37 |
 | Repository | https://github.com/NandiVardhan2007/Tokito |
 | Releases | https://github.com/NandiVardhan2007/Tokito/releases |
-| History | 133 commits on `main`; 13 release tags, `v1.1.0` to `v1.3.8` (no tag for 1.3.4) |
+| History | Started afresh on 1 January 2027. Release tags from `v1.1.0` on keep the earlier commits. |
 | Documentation | [`docs/HWA26-46U4_docs.pdf`](docs/HWA26-46U4_docs.pdf), plus `docs/ARCHITECTURE.md`, `SECURITY.md`, `SETUP.md`, `RELEASING.md`, `PHASE2.md` |
 
 ## Test results
@@ -23,9 +23,9 @@ Proof of what was built and how it was checked. Every figure below comes from a 
 ./gradlew :app:testDebugUnitTest
 ```
 
-Result: **175 tests in 37 suites, 0 failures, 0 errors, 0 skipped.**
+Result on 2 January 2027: **214 tests, 0 failures, 0 errors.**
 
-Instrumented tests live in `app/src/androidTest` (`AppLockAndDataIntegrityTest`, `DbEncryptionTest`, `AppDatabaseRestoreTest`, `EntryTest`, `QwenProbeTest`). They need an emulator or device and were not run for this document.
+Instrumented tests live in `app/src/androidTest` (`AppLockAndDataIntegrityTest`, `DbEncryptionTest`, `AppDatabaseRestoreTest`, `EntryTest`, `QwenProbeTest`). They need an emulator or device. `VerdictDeviceTest` and `VoiceDeviceTest` passed on an emulator on 1 January 2027; the others were not run for this document.
 
 ### Laptop agent tests
 
@@ -101,10 +101,12 @@ Run on 20 December 2026.
 | 1.3.6 | 2026-12-20 | 6dbc6c6 |
 | 1.3.7 | 2026-12-20 | a981352 |
 | 1.3.8 | 2026-12-20 | a28c262 |
+| 1.4.0 | 2026-12-23 | 509db5d |
+| 1.5.0 | 2027-01-01 | 82acf62 |
 
-Run `git log --oneline` for the full history.
+These commits are reachable through their tags.
 
 ## Not covered here
 
 - The instrumented tests were not run, and no cloud sign-in, Google sign-in or backup round trip was tested against a live Supabase project.
-- The release APK size and runtime performance were not measured.
+- What has not been measured is listed at the end of [docs/METRICS.md](docs/METRICS.md).

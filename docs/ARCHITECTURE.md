@@ -1,6 +1,8 @@
 # Tokito Architecture
 
-Tokito is an on-device Android personal assistant and security sentry (API 26+) built with Jetpack Compose, Room, TFLite, MediaPipe GenAI, and Google Tink, paired with an optional zero-knowledge encrypted backup service.
+Where things are in the code. For how and why, start with [SYSTEM_DESIGN.md](SYSTEM_DESIGN.md).
+
+Tokito is an on-device Android personal assistant and security sentry (API 26+) built with Jetpack Compose, Room, TFLite, LiteRT-LM, and Google Tink, paired with an optional zero-knowledge encrypted backup service.
 
 ## Repository Layout
 
@@ -15,11 +17,11 @@ Tokito/
 │           ├── account/         Supabase session (SessionManager.kt) and backup storage client (Backend.kt)
 │           ├── automation/      Action registry/executor, app launcher, intent dispatcher, reminders
 │           ├── backup/          Client-side STREAM AES-GCM crypto and backup orchestration
-│           ├── db/              Room AppDatabase (v6), entities, and DAOs
+│           ├── db/              Room AppDatabase (v11), entities, and DAOs
 │           ├── documents/       OCR document intake, IdParser (Verhoeff), encrypted IdentityStore
 │           ├── models/          ModelCatalog (which language model is in use), Downloads (fetches models and voices after install), LAYA
-│           ├── security/        LinkScanner, SafeBrowsingClient, PromptInjectionGuard, Vault, AppLock
-│           ├── services/        NotificationCaptureService, ExtractionEngine, ImportanceScorer, SpeechToTextManager, TtsEngine, Accessibility, Autofill
+│           ├── security/        LinkScanner, LinkChecker, LinkGuardActivity, PromptInjectionGuard, Vault, AppLock
+│           ├── services/        NotificationCaptureService, ExtractionEngine, ImportanceScorer, TtsEngine, Autofill
 │           ├── ui/              Compose screens, shared components, tab bar, voice mode, theme
 │           │   ├── components/  Space and buttons (Design), Pastels (swirl cards, verdict burst), TokitoLogo (the spirit), LargeTitleScaffold, InsetList, AppMenu, VoiceMode
 │           │   ├── screens/     TodayScreen, AskScreen, LibraryScreen, RemindersScreen, TraceScreen, ProtectionScreen, SettingsScreen, onboarding, splash and more
@@ -33,13 +35,13 @@ Tokito/
 
 1. **Capture & Deduplication**: `NotificationCaptureService` listens for incoming notifications, ignores system/self packages, hashes `(packageName, text)` via `DeduplicationEngine`, and records unique notifications in Room (`notifications` table).
 2. **Security Screening**:
-   - URLs in notifications are scanned locally by `LinkScanner` and optionally checked via `SafeBrowsingClient`; dangerous links trigger `LinkGuardNotifier`.
+   - URLs in notifications are scanned locally by `LinkScanner`; dangerous links trigger `LinkGuardNotifier`.
    - `PromptInjectionGuard` stops text that gives orders to an AI.
    - `PhishModel` scores the wording (`msg.tflite`) and any link that looks clean to the rules (`url.tflite`). `trace/` then links scams that share a number, site or UPI ID.
 3. **Filtering & Extraction**:
    - `NotificationFilter` gates non-actionable messages before inference.
    - `LayaDecisionEngine` answers category, urgency and threat questions from example messages (compared by Model2Vec meaning) plus exact word cues, with conformal prediction sets. `LayaAccuracyTest` measures it on labelled messages.
-   - `ExtractionEngine` extracts structured tasks (`what`, `when`, `who`, `category`, `urgency`) via the bundled Qwen 3.5 0.8B (mixed 4/8-bit) model, run by LiteRT-LM or the built-in `ruleBased` extractor.
+   - `ExtractionEngine` extracts structured tasks (`what`, `when`, `who`, `category`, `urgency`) via our trained Qwen 3.5 0.8B (mixed 4/8-bit) model, run by LiteRT-LM or the built-in `ruleBased` extractor.
    - `ImportanceScorer` ranks actionable items and persists `CapturedEvent` and `Task` rows.
 
 ## UI and voice
@@ -53,7 +55,7 @@ Tokito/
   - `TokitoSpirit` draws the mark with live eyes for the splash, the chat greeting and voice mode.
   - `ContrastTest` checks every text colour on pages, cards and pastels at 4.5:1 or better.
 - **Voice**:
-  - `SpeechToTextManager` uses a single explicit session per mic tap (`currentSessionId` guard, 6500 ms initial window, zero auto-restart chime loops) and `VoiceUiHolder` isolates 60 Hz RMS/transcript updates from `TokitoNavHost`.
+  - `SpeechInput` listens with the phone's on-device recognizer where the language has one, and otherwise says that Android's own service is used. `Speaker` reads aloud with the downloaded voice (`NeuralTts`), or the phone's (`TtsEngine`) until then; one Man/Woman choice covers both.
 - **Startup Warmup & Memory Management**:
   - `TokitoApp.onCreate` asynchronously warms Room, `ModelCatalog`, `Model2VecEmbedder`, and `ExtractionEngine` off the main thread, and `onTrimMemory` unloads inference weights at `ComponentCallbacks2.TRIM_MEMORY_BACKGROUND`.
 

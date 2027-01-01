@@ -177,7 +177,7 @@
     <string name="st_roles_sub">मालिक, परिवार का सदस्य, एडमिन</string>
     <string name="st_replay">स्वागत टूर फिर से देखें</string>
     <string name="lg_on_blocklist">आपकी ब्लॉकलिस्ट में है</string>
-    <string name="lg_block_site">यह साइट ब्लॉक करें</string>
+    <string name="lg_block_site">साइट ब्लॉक करें</string>
     <string name="lg_site_blocked">आपके डिवाइस पर ब्लॉक है</string>
     <string name="lg_ignore">अनदेखा करें</string>
     <string name="lg_listen">सुनें</string>
@@ -778,7 +778,6 @@
     <string name="tr_rem_none">कोई आने वाला रिमाइंडर नहीं है।</string>
     <string name="tr_l_cal">कैलेंडर</string>
     <string name="tr_l_rem">रिमाइंडर</string>
-    <string name="tr_l_scam">ठगी से सुरक्षा</string>
     <string name="tr_scam_signs">**ठगी वाले संदेश की पहचान:**\n- जल्दी मचाता या डराता है: \"आज रात तक पैसे दें, नहीं तो बिजली कटेगी\"\n- OTP, UPI PIN, पासवर्ड या कार्ड नंबर माँगता है\n- ऐसा लिंक देता है जो आधिकारिक वेबसाइट का नहीं है\n- बिना माँगे इनाम, रिफ़ंड, लोन या नौकरी देता है\n- ऐप इंस्टॉल करने या स्क्रीन शेयर करने को कहता है\n\n**क्या करें:**\n- जवाब न दें, पैसे न भेजें, लिंक न खोलें\n- आधिकारिक वेबसाइट या अपने बिल पर दिए नंबर पर कॉल करके पूछें\n- भारत में पैसे चले गए हों तो तुरंत 1930 पर कॉल करें या cybercrime.gov.in पर शिकायत करें</string>
     <string name="tc_title">ठगी के अभियान</string>
     <string name="tc_sub">एक जैसे सबूत से जुड़ी ठगी</string>
@@ -857,4 +856,13 @@
     <string name="pk_later">बाद में</string>
     <string name="pk_ready">इस फ़ोन पर तैयार</string>
     <string name="pk_remove_q">%1$s को इस फ़ोन से हटाएँ? इसे फिर से डाउनलोड कर सकते हैं।</string>
+    <string name="ask_ai_missing">AI अभी इस फ़ोन में नहीं है, इसलिए मैं इसका जवाब नहीं दे सकता। सेटिंग्स के डाउनलोड में जाकर स्मार्ट AI डाउनलोड करें (वाई-फ़ाई बेहतर है)। तब तक मैं रिमाइंडर लगा सकता हूँ, ऐप खोल सकता हूँ और आपके काम दिखा सकता हूँ।</string>
+    <string name="ask_ai_no_reply">मैं जवाब नहीं बना पाया। दूसरे शब्दों में पूछें या नई चैट शुरू करें।</string>
+    <string name="lg_say_danger">रुकिए! इसे मत खोलिए।</string>
+    <string name="lg_say_caution">हम्म, मुझे इस पर भरोसा नहीं है।</string>
+    <string name="lg_say_safe">मुझे तो ठीक लगता है!</string>
+    <string name="lg_risk">जोखिम</string>
+    <string name="lg_risk_low">कम</string>
+    <string name="lg_risk_medium">मध्यम</string>
+    <string name="lg_risk_high">ज़्यादा</string>
 </resources>

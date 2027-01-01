@@ -8,6 +8,8 @@ import com.teamtokito.tokito.db.entities.ChatHistoryEntity
 import com.teamtokito.tokito.db.entities.Memory
 import com.teamtokito.tokito.models.ModelCatalog
 import com.teamtokito.tokito.security.findActivity
+import com.teamtokito.tokito.R
+import com.teamtokito.tokito.ui.T
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.text.SimpleDateFormat
@@ -259,57 +261,37 @@ class AssistantIntentDispatcher(
             }
         }
 
-        // Grounded multi-turn streaming LLM path when an on-device LLM is available (or LAYA active)
-        if (engine != null && (hasInstalledLlm || activeModelId == ModelCatalog.ID_LAYA)) {
-            if (hasInstalledLlm) {
-                val streamOutcome = engine.streamContextualChatResponse(
-                    query = cleaned,
-                    history = history,
-                    events = events,
-                    memories = memories,
-                    settings = settings,
-                    attachment = attachment,
-                    forcedSummary = forcedSummary,
-                    onContextBuilt = onContextBuilt,
-                    onPartial = onStreamChunk,
-                    isCancelled = isCancelled
+        // The AI answers, with the chat so far and the person's own notes and tasks.
+        if (engine != null && hasInstalledLlm) {
+            val streamOutcome = engine.streamContextualChatResponse(
+                query = cleaned,
+                history = history,
+                events = events,
+                memories = memories,
+                settings = settings,
+                attachment = attachment,
+                forcedSummary = forcedSummary,
+                onContextBuilt = onContextBuilt,
+                onPartial = onStreamChunk,
+                isCancelled = isCancelled
+            )
+            val activeLabel = ModelCatalog.getModelById(activeModelId)?.name ?: "On-Device LLM"
+            val report = streamOutcome.report
+            val ctxBadge = report?.let { "${activeLabel} · ${it.usedPromptTokens}/${it.totalWindowTokens}t" } ?: activeLabel
+            if (!streamOutcome.text.isNullOrBlank()) {
+                return@withContext reply(
+                    message = streamOutcome.text,
+                    spoken = streamOutcome.text,
+                    label = if (streamOutcome.wasStoppedEarly) "Stopped" else "AI",
+                    modelName = activeLabel,
+                    modelBadge = ctxBadge,
+                    contextReport = report,
+                    wasStoppedEarly = streamOutcome.wasStoppedEarly
                 )
-                val activeLabel = ModelCatalog.getModelById(activeModelId)?.name ?: "On-Device LLM"
-                val report = streamOutcome.report
-                val ctxBadge = report?.let { "${activeLabel} · ${it.usedPromptTokens}/${it.totalWindowTokens}t" } ?: activeLabel
-                if (!streamOutcome.text.isNullOrBlank()) {
-                    return@withContext reply(
-                        message = streamOutcome.text,
-                        spoken = streamOutcome.text,
-                        label = if (streamOutcome.wasStoppedEarly) "Stopped" else "AI",
-                        modelName = activeLabel,
-                        modelBadge = ctxBadge,
-                        contextReport = report,
-                        wasStoppedEarly = streamOutcome.wasStoppedEarly
-                    )
-                }
-            } else {
-                // LAYA Decision Engine mode (without a heavy LLM installed)
-                val instantAnswer = handleOfflineAssistantIntent(cleaned, history, events, memories, attachment)
-                if (instantAnswer != null) {
-                    val report = ChatContextManager.estimateThreadUsage(history, cleaned, activeModelId, settings, attachment)
-                    onContextBuilt?.invoke(report)
-                    return@withContext reply(instantAnswer, label = "Instant", contextReport = report)
-                }
-                val layaAnswer = engine.generateChatResponse(
-                    query = cleaned,
-                    contextEvents = events,
-                    memoryFacts = memories.map { it.key to it.value }
-                )
-                if (!layaAnswer.isNullOrBlank()) {
-                    val report = ChatContextManager.estimateThreadUsage(history, cleaned, activeModelId, settings, attachment)
-                    onContextBuilt?.invoke(report)
-                    return@withContext reply(layaAnswer, label = "LAYA", contextReport = report)
-                }
             }
         }
 
-        // Rich offline Instant Mode & contextual fallback (works even with zero downloaded GGUF/Task models)
+        // Without an answer from the AI: what is stored on the phone, or a plain note that the AI is missing.
         val offlineReport = ChatContextManager.estimateThreadUsage(history, cleaned, activeModelId, settings, attachment)
         onContextBuilt?.invoke(offlineReport)
 
@@ -324,21 +306,8 @@ class AssistantIntentDispatcher(
             )
         }
 
-        // Unhandled open-ended question when no LLM is downloaded or generation failed
         Log.w(tag, "No model answer available")
-        val fallback = if (!hasInstalledLlm) {
-            """
-            I'm still getting my AI ready for the first time, so I can't chat freely yet. Give me a minute and ask again.
-
-            Meanwhile I can already help with:
-            - **Device actions**: "open whatsapp", "turn on flashlight", "remind me in 20 minutes"
-            - **Your data**: "what's pending", "remember my Wi-Fi password is ..."
-            - **Attachments**: tap **+** to read text from a photo or document
-            - **Quick math & clock**: "18% of 450", "what time is it"
-            """.trimIndent()
-        } else {
-            "I couldn't come up with a reply to that. Try rephrasing it, or start a new chat."
-        }
+        val fallback = T.s(if (hasInstalledLlm) R.string.ask_ai_no_reply else R.string.ask_ai_missing)
         reply(fallback, success = false, label = "AI Unavailable", contextReport = offlineReport)
     }
 
@@ -358,27 +327,6 @@ class AssistantIntentDispatcher(
             )
             val extra = if (attachment.warning != null) "\n\n**Warning:** ${attachment.warning}" else ""
             return "**From ${attachment.label}:**\n$synthesized$extra"
-        }
-
-        if (Regex("^(hi|hello|hey|good morning|good afternoon|good evening|namaste)\\b[!.?\\s]*$", RegexOption.IGNORE_CASE).matches(lower)) {
-            val pendingCount = events.count { it.status != "done" }
-            val extra = if (pendingCount > 0) " You currently have **$pendingCount pending task${if (pendingCount == 1) "" else "s"}**." else ""
-            return "Hey! I'm **Tokito**, running privately on your phone.$extra Ask me about your tasks, saved notes, math, reminders, or attach an image to inspect."
-        }
-
-        if (Regex("\\b(thanks|thank you|thx)\\b", RegexOption.IGNORE_CASE).containsMatchIn(lower)) {
-            return "Anytime! Let me know if you need anything else."
-        }
-
-        if (Regex("\\b(what can you do|help|capabilities|features)\\b", RegexOption.IGNORE_CASE).containsMatchIn(lower)) {
-            return """
-                Here's what I can do on this device:
-                - **Multi-turn AI chat** with context window controls, custom instructions, and streaming replies (when an on-device model is active)
-                - **Tasks & Commitments**: `"what's pending?"`, `"urgent tasks"`
-                - **Personal Memory**: `"remember my locker pin is 4521"`, `"what is my branch?"`
-                - **Reminders & Apps**: `"remind me in 15 minutes"`, `"open whatsapp"`, `"turn on flashlight"`
-                - **Image / Document OCR**: tap **+** to attach a photo and ask questions about it
-            """.trimIndent()
         }
 
         if (Regex("\\b(pending|tasks?|commitments?|agenda|todo|to-do|schedule|urgent)\\b", RegexOption.IGNORE_CASE).containsMatchIn(lower)) {

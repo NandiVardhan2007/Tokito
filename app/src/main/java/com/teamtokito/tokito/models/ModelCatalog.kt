@@ -62,9 +62,15 @@ object ModelCatalog {
     fun getModelDir(context: Context): File =
         cachedModelDir ?: File((context.applicationContext ?: context).filesDir, "models").apply { mkdirs() }.also { cachedModelDir = it }
 
+    /** The untrained model of 1.5.0 and before. It keeps answering until the new one is downloaded, which then deletes it. */
+    private const val RETIRED = "qwen3.5-0.8b-mixed48.litertlm"
+    private const val RETIRED_BYTES = 486_539_264L
+
+    fun retiredFile(context: Context) = File(getModelDir(context), RETIRED)
+
     fun resolveModelFile(dir: File, id: String): File {
-        val name = getModelById(id)?.fileName?.takeIf { it.isNotBlank() } ?: "$id.bin"
-        return File(dir, name)
+        val file = File(dir, getModelById(id)?.fileName?.takeIf { it.isNotBlank() } ?: "$id.bin")
+        return if (id == ID_QWEN && !file.exists()) File(dir, RETIRED).takeIf { it.exists() } ?: file else file
     }
 
     fun getModelFile(context: Context, id: String): File = resolveModelFile(getModelDir(context), id)
@@ -72,8 +78,8 @@ object ModelCatalog {
     /** Installed means complete: the full size, not a partial file. */
     fun isInstalledInDir(dir: File, id: String): Boolean {
         if (id == ID_RULE_BASED || id == ID_LAYA) return true
-        val expected = getModelById(id)?.sizeBytes ?: return false
         val file = resolveModelFile(dir, id)
+        val expected = if (file.name == RETIRED) RETIRED_BYTES else getModelById(id)?.sizeBytes ?: return false
         return file.exists() && file.length() == expected
     }
 

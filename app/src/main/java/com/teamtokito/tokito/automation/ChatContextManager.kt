@@ -165,7 +165,8 @@ object ChatContextManager {
         attachment: ChatAttachment? = null,
         forcedSummary: String? = null,
         nowMillis: Long = System.currentTimeMillis(),
-        tokenCounter: ((String) -> Int)? = null
+        tokenCounter: ((String) -> Int)? = null,
+        facts: String = ""
     ): BuiltChatPrompt {
         val countTokens: (String) -> Int = { text ->
             val measured = runCatching { tokenCounter?.invoke(text) }.getOrNull()
@@ -184,12 +185,13 @@ object ChatContextManager {
         val systemBlock = buildString {
             // Plain wording in the shape Qwen was tuned on. Without the "no code" line a 0.5B model answers
             // greetings with Python snippets.
-            append("You are Tokito, a friendly and helpful assistant on the user's phone. Reply in plain, natural language and do not write code unless the user asks for code. Today is $dateLabel. ")
+            append("You are Tokito, a friendly and helpful assistant on the user's phone. Reply in plain, natural language and do not write code unless the user asks for code. In this app you can answer questions, set reminders, show tasks and the calendar, check links and messages for scams, and read photos and documents. Today is $dateLabel. ")
             append(settings.responseStyle.instruction)
             val custom = clampText(settings.systemPrompt, 280)
             if (custom.isNotBlank()) {
                 append("\nUser instructions: ").append(custom)
             }
+            if (facts.isNotBlank()) append("\nAnswer in your own words using only these facts:\n").append(facts)
         }
         val systemTokens = countTokens(systemBlock)
 

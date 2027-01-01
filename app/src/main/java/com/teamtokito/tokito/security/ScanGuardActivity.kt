@@ -574,7 +574,7 @@ private fun ScanWebVerdictCard(
         LinkScanner.RiskLevel.CAUTION -> colors.warning
         LinkScanner.RiskLevel.DANGER -> colors.danger
     }
-    val tone = if (blocked) Pastel.Pink else if (caution) Pastel.Yellow else Pastel.Mint
+    val tone = if (blocked) Pastel.Red else if (caution) Pastel.Yellow else Pastel.Mint
     val headline = when (verdict.level) {
         LinkScanner.RiskLevel.SAFE -> stringResource(R.string.sg_no_warning)
         LinkScanner.RiskLevel.CAUTION -> stringResource(R.string.sg_caution_head)
@@ -767,7 +767,7 @@ private fun BlockedWarningCard(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center
     ) {
-        VerdictBurst(Pastel.Pink, AppleSymbols.ShieldAlert)
+        VerdictBurst(Pastel.Red, AppleSymbols.ShieldAlert)
         Spacer(Modifier.height(Space.m))
         Text(
             headline,

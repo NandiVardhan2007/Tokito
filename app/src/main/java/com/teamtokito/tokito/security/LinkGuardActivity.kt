@@ -1,5 +1,22 @@
 package com.teamtokito.tokito.security
 
+import com.teamtokito.tokito.ui.theme.Ink
+import com.teamtokito.tokito.ui.components.rememberReducedMotion
+import com.teamtokito.tokito.ui.components.SpiritStage
+import com.teamtokito.tokito.ui.components.Mood
+import com.teamtokito.tokito.ui.components.LiveIcon
+import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.background
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.Animatable
 import com.teamtokito.tokito.MainActivity
 import com.teamtokito.tokito.R
 import com.teamtokito.tokito.TokitoWidgetProvider
@@ -28,7 +45,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
@@ -42,8 +58,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
@@ -60,7 +76,6 @@ import com.teamtokito.tokito.ui.components.PrimaryButton
 import com.teamtokito.tokito.ui.components.SecondaryButton
 import com.teamtokito.tokito.ui.components.Space
 import com.teamtokito.tokito.ui.components.rememberHaptics
-import com.teamtokito.tokito.ui.components.VerdictBurst
 import com.teamtokito.tokito.ui.components.pageGlow
 import com.teamtokito.tokito.ui.theme.Pastel
 import com.teamtokito.tokito.ui.theme.Tokito
@@ -246,137 +261,149 @@ private fun Result(
     onGoBack: () -> Unit
 ) {
     val colors = Tokito.colors
-    val blocked = blockUnsafe && v.level == LinkScanner.RiskLevel.DANGER
-    val (icon: ImageVector, tone: Pastel, headline: String) = when (v.level) {
-        LinkScanner.RiskLevel.SAFE -> Triple(AppleSymbols.ShieldCheck, Pastel.Mint, stringResource(R.string.lg_safe))
-        LinkScanner.RiskLevel.CAUTION -> Triple(AppleSymbols.ShieldAlert, Pastel.Yellow, stringResource(R.string.lg_caution))
-        LinkScanner.RiskLevel.DANGER -> Triple(
-            AppleSymbols.ShieldAlert,
-            Pastel.Pink,
-            if (blocked) stringResource(R.string.lg_blocked) else stringResource(R.string.lg_unsafe)
-        )
-    }
+    val danger = v.level == LinkScanner.RiskLevel.DANGER
     val safe = v.level == LinkScanner.RiskLevel.SAFE
+    val blocked = blockUnsafe && danger
+    val tone = if (danger) Pastel.Red else if (safe) Pastel.Mint else Pastel.Yellow
 
-    Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
+    Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
         Column(
-            modifier = Modifier
-                .widthIn(max = 760.dp)
-                .fillMaxSize()
-                .verticalScroll(rememberScrollState())
-                .safeDrawingPadding()
-                .padding(top = Space.l, bottom = Space.xl)
-        ) {
-        Column(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = Space.xxl),
+            modifier = Modifier.weight(1f).widthIn(max = 760.dp).fillMaxWidth().verticalScroll(rememberScrollState()).padding(bottom = Space.l),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            VerdictBurst(tone, icon)
-            Spacer(Modifier.height(Space.l))
+            // The colour, the face, the shield and the words all say the same thing, so none is needed alone.
+            Box(contentAlignment = Alignment.BottomStart) {
+                SpiritStage(
+                    mood = if (safe) Mood.Happy else Mood.Alert,
+                    says = stringResource(if (danger) R.string.lg_say_danger else if (safe) R.string.lg_say_safe else R.string.lg_say_caution),
+                    modifier = Modifier.padding(bottom = BadgeSize / 2), tone = tone, height = 276.dp, bubbleTop = Space.s
+                )
+                Box(Modifier.padding(start = Space.gutter).size(BadgeSize).clip(CircleShape).background(colors.background).padding(6.dp).clip(CircleShape).background(tone.base), contentAlignment = Alignment.Center) {
+                    LiveIcon(if (safe) AppleSymbols.ShieldCheck else AppleSymbols.ShieldAlert, contentDescription = null, tint = Ink, modifier = Modifier.size(34.dp))
+                }
+            }
             Text(
-                headline,
+                stringResource(if (blocked) R.string.lg_blocked else if (danger) R.string.lg_unsafe else if (safe) R.string.lg_safe else R.string.lg_caution),
                 style = MaterialTheme.typography.headlineMedium,
                 color = colors.textHigh,
-                textAlign = TextAlign.Center,
-                modifier = Modifier.semantics { liveRegion = LiveRegionMode.Assertive }
+                modifier = Modifier.fillMaxWidth().padding(horizontal = Space.gutter).padding(top = Space.m).semantics { liveRegion = LiveRegionMode.Assertive }
             )
-            Spacer(Modifier.height(Space.xs))
+            // The part of the address that decides who owns the site stands out: in sbi.co.in.pay.xyz that is pay.xyz.
+            val site = LinkScanner.registrableDomain(v.host)
             Text(
-                v.host.ifBlank { v.url },
+                buildAnnotatedString {
+                    val at = v.host.lastIndexOf(site).takeIf { site.isNotBlank() } ?: -1
+                    if (at < 0) append(v.host.ifBlank { v.url }) else {
+                        append(v.host.substring(0, at))
+                        withStyle(SpanStyle(color = colors.textHigh, fontWeight = FontWeight.SemiBold)) { append(site) }
+                    }
+                },
                 style = MaterialTheme.typography.bodyLarge,
                 color = colors.textMid,
-                textAlign = TextAlign.Center,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis
+                maxLines = 3,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.fillMaxWidth().padding(horizontal = Space.gutter).padding(top = Space.xs)
             )
-        }
+            RiskMeter(v.level, Modifier.padding(horizontal = Space.gutter).padding(top = Space.l))
 
-        // The safe way out comes before the explanation, so nobody has to scroll to find it.
-        if (!safe) PrimaryButton(
-            text = stringResource(if (blocked) R.string.lg_close_safely else R.string.lg_go_back),
-            onClick = onGoBack,
-            modifier = Modifier.padding(horizontal = Space.gutter).padding(top = Space.l)
-        )
-
-        // What was checked, and what each check found.
-        InsetGroup(
-            header = if (safe) stringResource(R.string.lg_how_checked) else stringResource(R.string.lg_why_stopped),
-            footer = stringResource(R.string.lg_footer_local)
-        ) {
-            if (safe) {
-                row("local") {
-                    InsetRow(
-                        title = stringResource(R.string.lg_no_warning),
-                        subtitle = stringResource(R.string.lg_no_warning_sub),
-                        icon = AppleSymbols.CheckCircle,
-                        iconTint = colors.success
-                    )
-                }
-            } else {
-                v.reasons.forEachIndexed { i, reason ->
-                    // "Claim: what it means" reads as a bold line and an explanation under it.
-                    val claim = reason.substringBefore(": ", reason).trimEnd('.')
-                    val detail = reason.substringAfter(": ", "").takeIf { it.isNotBlank() }?.replaceFirstChar { it.uppercase() }
-                    row("reason-$i") {
+            // What was checked, and what each check found.
+            InsetGroup(
+                header = if (safe) stringResource(R.string.lg_how_checked) else stringResource(R.string.lg_why_stopped),
+                footer = stringResource(R.string.lg_footer_local)
+            ) {
+                if (safe) {
+                    row("local") {
                         InsetRow(
-                            title = claim,
-                            subtitle = detail,
-                            titleLines = Int.MAX_VALUE,
-                            subtitleLines = Int.MAX_VALUE,
-                            icon = if (i == 0 && v.level == LinkScanner.RiskLevel.DANGER) AppleSymbols.ShieldAlert else AppleSymbols.Warning,
-                            iconTint = if (v.level == LinkScanner.RiskLevel.DANGER) colors.danger else colors.warning
+                            title = stringResource(R.string.lg_no_warning),
+                            subtitle = stringResource(R.string.lg_no_warning_sub),
+                            icon = AppleSymbols.CheckCircle,
+                            iconTint = colors.success
                         )
+                    }
+                } else {
+                    v.reasons.forEachIndexed { i, reason ->
+                        // "Claim: what it means" reads as a bold line and an explanation under it.
+                        val claim = reason.substringBefore(": ", reason).trimEnd('.')
+                        val detail = reason.substringAfter(": ", "").takeIf { it.isNotBlank() }?.replaceFirstChar { it.uppercase() }
+                        row("reason-$i") {
+                            InsetRow(
+                                title = claim,
+                                subtitle = detail,
+                                titleLines = Int.MAX_VALUE,
+                                subtitleLines = Int.MAX_VALUE,
+                                icon = if (i == 0 && danger) AppleSymbols.ShieldAlert else AppleSymbols.Warning,
+                                iconTint = if (danger) colors.danger else colors.warning
+                            )
+                        }
                     }
                 }
             }
-        }
 
-        InsetGroup(header = stringResource(R.string.lg_full_link)) {
-            row("url") {
-                Text(
-                    v.url,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = colors.textMid,
-                    modifier = Modifier.padding(horizontal = Inset.textInset, vertical = Space.m)
-                )
+            InsetGroup(header = stringResource(R.string.lg_full_link)) {
+                row("url") {
+                    Text(
+                        v.url,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = colors.textMid,
+                        modifier = Modifier.padding(horizontal = Inset.textInset, vertical = Space.m)
+                    )
+                }
             }
+            // Going on is possible but never the easy choice: at the very end, after the reasons.
+            if (danger && !blocked) LinkButton(text = stringResource(R.string.lg_open_anyway_risk), color = colors.danger, onClick = onOpen)
+            if (blocked) Text(
+                stringResource(R.string.lg_scanguard_blocked),
+                style = MaterialTheme.typography.bodySmall,
+                color = colors.danger,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.padding(horizontal = Space.gutter).padding(top = Space.l)
+            )
         }
 
-        Spacer(Modifier.height(Space.xxl))
+        // The way out stays in reach of the thumb however far the reasons are scrolled.
         Column(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = Space.gutter),
+            modifier = Modifier.widthIn(max = 760.dp).fillMaxWidth().navigationBarsPadding().padding(horizontal = Space.gutter).padding(top = Space.s, bottom = Space.m),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             if (safe) {
                 PrimaryButton(text = if (browserLabel != null) stringResource(R.string.lg_open_now_in, browserLabel) else stringResource(R.string.lg_open_now), onClick = onOpen)
                 Spacer(Modifier.height(Space.xs))
-                Text(
-                    stringResource(R.string.lg_opening_auto),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = colors.textMid
-                )
+                Text(stringResource(R.string.lg_opening_auto), style = MaterialTheme.typography.bodySmall, color = colors.textMid)
                 LinkButton(text = stringResource(R.string.lg_cancel), onClick = onGoBack)
             } else {
+                PrimaryButton(text = stringResource(if (blocked) R.string.lg_close_safely else R.string.lg_go_back), onClick = onGoBack)
                 ThreatActions(v)
-                if (!blocked) {
-                    Spacer(Modifier.height(Space.s))
-                    if (v.level == LinkScanner.RiskLevel.DANGER) {
-                        LinkButton(text = stringResource(R.string.lg_open_anyway_risk), color = colors.danger, onClick = onOpen)
-                    } else {
-                        SecondaryButton(text = stringResource(R.string.lg_open_anyway), onClick = onOpen)
-                    }
-                } else {
-                    Spacer(Modifier.height(Space.xs))
-                    Text(
-                        stringResource(R.string.lg_scanguard_blocked),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = colors.danger,
-                        textAlign = TextAlign.Center
-                    )
-                }
+                if (!danger) LinkButton(text = stringResource(R.string.lg_open_anyway), onClick = onOpen)
             }
         }
     }
+}
+
+private val BadgeSize = 84.dp
+
+/** Low, medium or high as three bars that fill in turn. The level only: the exact score means nothing to a person. */
+@Composable
+private fun RiskMeter(level: LinkScanner.RiskLevel, modifier: Modifier = Modifier) {
+    val reduce = rememberReducedMotion()
+    val filled = remember { Animatable(if (reduce) 3f else 0f) }
+    LaunchedEffect(Unit) { filled.animateTo(3f, tween(900)) }
+    val name = stringResource(when (level) {
+        LinkScanner.RiskLevel.SAFE -> R.string.lg_risk_low
+        LinkScanner.RiskLevel.CAUTION -> R.string.lg_risk_medium
+        LinkScanner.RiskLevel.DANGER -> R.string.lg_risk_high
+    })
+    Column(modifier.fillMaxWidth().semantics(mergeDescendants = true) {}) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+            Text(stringResource(R.string.lg_risk), style = MaterialTheme.typography.labelLarge, color = Tokito.colors.textMid)
+            Text(name, style = MaterialTheme.typography.labelLarge, color = Tokito.colors.textHigh)
+        }
+        Row(Modifier.fillMaxWidth().padding(top = Space.s), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            listOf(Pastel.Mint.deep, Pastel.Yellow.mid, Pastel.Red.mid).forEachIndexed { i, color ->
+                Box(Modifier.weight(1f).height(10.dp).clip(CircleShape).background(Tokito.colors.fill)) {
+                    if (i <= level.ordinal) Box(Modifier.fillMaxHeight().fillMaxWidth((filled.value - i).coerceIn(0f, 1f)).clip(CircleShape).background(color))
+                }
+            }
+        }
     }
 }
 
@@ -393,19 +420,32 @@ private fun ThreatActions(v: LinkChecker.Verdict) {
     var speaking by remember { mutableStateOf(false) }
     val speaker = remember { com.teamtokito.tokito.voice.Speaker(context) }
     androidx.compose.runtime.DisposableEffect(Unit) { onDispose { speaker.release() } }
-    Spacer(Modifier.height(Space.xs))
-    if (!blockedNow && com.teamtokito.tokito.security.Rbac.can(context, com.teamtokito.tokito.security.Permission.ManageBlocklist)) {
-        SecondaryButton(text = stringResource(R.string.lg_block_site), onClick = {
-            haptics.confirm()
-            scope.launch { com.teamtokito.tokito.sync.ThreatSync.block(context, v.host); blockedNow = true }
-        })
-    } else if (blockedNow) {
-        Text(stringResource(R.string.lg_site_blocked), style = MaterialTheme.typography.bodyMedium, color = Tokito.colors.success)
+    val listen: @Composable (Modifier) -> Unit = { size ->
+        SecondaryButton(
+            text = stringResource(if (speaking) R.string.lg_stop else R.string.lg_listen),
+            modifier = size,
+            onClick = {
+                if (speaking) { speaker.stop(); speaking = false } else {
+                    speaking = true
+                    scope.launch { speaker.speak(context.getString(R.string.lg_spoken, v.reasons.firstOrNull() ?: context.getString(R.string.lg_unsafe))); speaking = false }
+                }
+            }
+        )
     }
-    LinkButton(text = stringResource(if (speaking) R.string.lg_stop else R.string.lg_listen), onClick = {
-        if (speaking) { speaker.stop(); speaking = false } else {
-            speaking = true
-            scope.launch { speaker.speak(context.getString(R.string.lg_spoken, v.reasons.firstOrNull() ?: context.getString(R.string.lg_unsafe))); speaking = false }
+    val block: @Composable (Modifier) -> Unit = { size ->
+        if (blockedNow) {
+            Text(stringResource(R.string.lg_site_blocked), style = MaterialTheme.typography.bodyMedium, color = Tokito.colors.success, textAlign = TextAlign.Center, modifier = size)
+        } else if (com.teamtokito.tokito.security.Rbac.can(context, com.teamtokito.tokito.security.Permission.ManageBlocklist)) {
+            SecondaryButton(text = stringResource(R.string.lg_block_site), modifier = size, onClick = {
+                haptics.confirm()
+                scope.launch { com.teamtokito.tokito.sync.ThreatSync.block(context, v.host); blockedNow = true }
+            })
         }
-    })
+    }
+    // Side by side, or one above the other when large text would not fit.
+    if (LocalDensity.current.fontScale > 1.3f) Column(Modifier.fillMaxWidth().padding(top = Space.s), verticalArrangement = Arrangement.spacedBy(Space.s)) {
+        listen(Modifier.fillMaxWidth()); block(Modifier.fillMaxWidth())
+    } else Row(Modifier.fillMaxWidth().padding(top = Space.s), horizontalArrangement = Arrangement.spacedBy(Space.s), verticalAlignment = Alignment.CenterVertically) {
+        listen(Modifier.weight(1f)); block(Modifier.weight(1f))
+    }
 }

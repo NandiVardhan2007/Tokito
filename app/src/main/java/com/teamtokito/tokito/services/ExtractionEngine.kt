@@ -21,6 +21,8 @@ import com.teamtokito.tokito.db.entities.ChatHistoryEntity
 import com.teamtokito.tokito.db.entities.Memory
 import com.teamtokito.tokito.email.EmailThreatScanner
 import com.teamtokito.tokito.models.ModelCatalog
+import com.teamtokito.tokito.R
+import com.teamtokito.tokito.ui.T
 import java.io.File
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
@@ -547,6 +549,7 @@ class ExtractionEngine(
                 settings = settings,
                 attachment = attachment,
                 forcedSummary = forcedSummary,
+                facts = if (SCAM_QUESTION.containsMatchIn(query)) T.s(R.string.tr_scam_signs) else ""
             )
             onContextBuilt?.invoke(built.report)
 
@@ -569,117 +572,6 @@ class ExtractionEngine(
                 report = built.report,
                 wasStoppedEarly = isCancelled?.invoke() == true
             )
-        } finally {
-            scheduleAutoUnload()
-        }
-    }
-
-    /**
-     * Answers a general question.
-     *
-     * This is deliberately NOT the memory-RAG prompt: that one is told to answer only from the
-     * user's task list and to say "I don't have that in my memory" otherwise, so with an empty
-     * agenda it refused every question. Here the model may answer from its own knowledge and use
-     * the user's context only when the question is actually about them.
-     *
-     * Returns null when the model is unavailable or produced nothing usable, so the caller can
-     * fall back rather than print a canned line as if it were an answer.
-     */
-    suspend fun generateChatResponse(
-        query: String,
-        contextEvents: List<CapturedEvent> = emptyList(),
-        memoryFacts: List<Pair<String, String>> = emptyList()
-    ): String? {
-        val llm = getOrLoadLlm()
-        if (llm == null && ModelCatalog.isLayaEnabled(context)) {
-            val app = context.applicationContext as? com.teamtokito.tokito.TokitoApp
-            val engine = app?.layaDecisionEngine
-            val safeQuery = clamp(query, MAX_QUERY_CHARS)
-            if (engine != null && safeQuery.isNotBlank()) {
-                val questions = listOf(
-                    com.teamtokito.tokito.models.laya.LayaQuestion(
-                        id = "decision",
-                        instructions = "Determine response category or action",
-                        options = listOf("task_query", "safety_check", "general_fact", "calendar_schedule"),
-                        type = com.teamtokito.tokito.models.laya.QuestionType.CHOICE
-                    ),
-                    com.teamtokito.tokito.models.laya.LayaQuestion(
-                        id = "urgency",
-                        instructions = "Urgency of query",
-                        options = listOf("high", "medium", "low"),
-                        type = com.teamtokito.tokito.models.laya.QuestionType.SCORE
-                    )
-                )
-                val decisions = engine.decide(safeQuery, questions)
-                val decision = decisions["decision"]
-                val conf = ((decision?.confidence ?: 0.95f) * 100).toInt()
-                val qLower = safeQuery.lowercase()
-                val matchingTasks = contextEvents.filter {
-                    it.extractedWhat?.lowercase()?.contains(qLower) == true ||
-                        it.rawText.lowercase().contains(qLower)
-                }
-                val matchingFacts = memoryFacts.filter {
-                    it.first.lowercase().contains(qLower) || it.second.lowercase().contains(qLower)
-                }
-                if (matchingFacts.isNotEmpty() || matchingTasks.isNotEmpty()) {
-                    return buildString {
-                        append("LAYA [${decision?.choice?.replace('_', ' ')?.replaceFirstChar { it.uppercase() }} · $conf% conf]:\n")
-                        matchingFacts.take(3).forEach { append("• ${it.first}: ${it.second}\n") }
-                        matchingTasks.take(3).forEach { append("• ${it.extractedWhat} (${it.extractedWhen ?: "No due date"})\n") }
-                    }.trim()
-                }
-                return "LAYA Decision Engine (Non-autoregressive, < 5ms):\n" +
-                    "• Evaluated: \"$safeQuery\"\n" +
-                    "• Classification: ${decision?.choice?.replace('_', ' ')?.replaceFirstChar { it.uppercase() }} ($conf% confidence)\n" +
-                    "• Conformal Set: [${decision?.predictionSet?.joinToString(", ")}]\n" +
-                    "• Urgency: ${decisions["urgency"]?.choice?.uppercase()}"
-            }
-        }
-
-        if (llm == null) return null
-        try {
-            val safeQuery = clamp(query, MAX_QUERY_CHARS)
-            if (safeQuery.isBlank()) return null
-
-            val facts = memoryFacts.take(MAX_MEMORY_FACTS).joinToString("\n") {
-                "- ${clamp(it.first, 40)}: ${clamp(it.second, 60)}"
-            }
-            val tasks = contextEvents
-                .filter { it.status != "done" }
-                .take(MAX_CHAT_EVENTS)
-                .joinToString("\n") {
-                    "- ${clamp(it.extractedWhat, 60).ifBlank { "Task" }} (${clamp(it.extractedWhen, 30).ifBlank { "no time set" }})"
-                }
-            val context = buildString {
-                if (facts.isNotBlank()) append("Notes:\n").append(facts)
-                if (tasks.isNotBlank()) append("Tasks:\n").append(tasks)
-            }
-
-            // This model file refuses general questions when it is addressed as an assistant:
-            // even a correct <start_of_turn> chat prompt with a worked example came back with
-            // "I am unable to provide information related to specific literary works". Plain
-            // completion format sidesteps the persona - the model simply continues the pattern.
-            val prompt = buildString {
-                append("Q: What is the capital of Japan?\n")
-                append("A: Tokyo.\n\n")
-                append("Q: Who wrote Hamlet?\n")
-                append("A: William Shakespeare.\n\n")
-                if (context.isNotBlank()) append(context).append("\n\n")
-                append("Q: ").append(safeQuery).append("\n")
-                append("A:")
-            }
-
-            val raw = runLlm(llm, prompt) ?: return null
-            val cleaned = raw
-                .substringBefore("\nQ:")
-                .substringBefore("<end_of_turn>")
-                .replace("<eos>", " ")
-                .removePrefix("A:")
-                .trim()
-                .trim('"')
-                .trim()
-            // A correct answer can be one character ("7"), so only blank output counts as no answer.
-            return cleaned.takeIf { it.isNotBlank() }
         } finally {
             scheduleAutoUnload()
         }
@@ -785,9 +677,8 @@ class ExtractionEngine(
         private const val INFERENCE_TIMEOUT_MS = 60_000L
         private const val MAX_MESSAGE_CHARS = 350
         private const val MAX_FIELD_CHARS = 120
-        private const val MAX_QUERY_CHARS = 300
-        private const val MAX_CHAT_EVENTS = 6
-        private const val MAX_MEMORY_FACTS = 6
+        /** Questions about scams get the facts to answer from: a small model makes up helpline numbers. */
+        internal val SCAM_QUESTION = Regex("scam|fraud|phish|cyber ?crime|\\b1930\\b|ठग|धोखा|साइबर|మోస|సైబర్", RegexOption.IGNORE_CASE)
         private const val MAX_PROMPT_CHARS = 3200
         private const val MAX_PROMPT_TOKENS_EST = 960
 
