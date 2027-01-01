@@ -1,0 +1,168 @@
+package com.teamtokito.tokito.ui.components
+
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import com.teamtokito.tokito.R
+import com.teamtokito.tokito.models.Downloads
+import com.teamtokito.tokito.automation.AssistantIntentDispatcher
+import com.teamtokito.tokito.db.CapturedEvent
+import com.teamtokito.tokito.db.entities.Memory
+import com.teamtokito.tokito.ui.T
+import com.teamtokito.tokito.ui.theme.Tokito
+import com.teamtokito.tokito.voice.VoiceGender
+import com.teamtokito.tokito.voice.VoiceLang
+import com.teamtokito.tokito.voice.VoicePhase
+import com.teamtokito.tokito.voice.VoiceSession
+import androidx.compose.runtime.getValue
+
+/** Full-screen Voice mode: talk, the assistant answers out loud, then it listens again until you close it. */
+@Composable
+fun VoiceModeOverlay(
+    dispatcher: AssistantIntentDispatcher,
+    data: () -> Pair<List<CapturedEvent>, List<Memory>>,
+    onClose: () -> Unit
+) {
+    val context = LocalContext.current
+    val colors = Tokito.colors
+    val scope = rememberCoroutineScope()
+    androidx.activity.compose.BackHandler(onBack = onClose)
+    val session = remember { VoiceSession(context, scope, dispatcher, data) }
+    DisposableEffect(Unit) { onDispose { session.close() } }
+    LaunchedEffect(Unit) { session.listen() }
+    // This page covers Today, whose pastel stage asks for dark status icons.
+    val view = androidx.compose.ui.platform.LocalView.current
+    DisposableEffect(colors.isDark) {
+        val bars = (context as? android.app.Activity)?.window?.let { androidx.core.view.WindowCompat.getInsetsController(it, view) }
+        val before = bars?.isAppearanceLightStatusBars
+        bars?.isAppearanceLightStatusBars = !colors.isDark
+        onDispose { if (before != null) bars.isAppearanceLightStatusBars = before }
+    }
+
+    val pulse by animateFloatAsState(
+        if (session.phase == VoicePhase.Listening) 1f + session.level * 0.55f else if (session.phase == VoicePhase.Speaking) 1.18f else 1f,
+        tween(140), label = "orbPulse"
+    )
+    val blink = rememberBlink()
+    val gaze by animateFloatAsState(if (session.phase == VoicePhase.Thinking) 0.9f else 0f, Motion.standard(), label = "gaze")
+    val phaseText = when (session.phase) {
+        VoicePhase.Listening -> T.s(R.string.vm_listening)
+        VoicePhase.Thinking -> T.s(R.string.vm_thinking)
+        VoicePhase.Speaking -> T.s(R.string.vm_speaking)
+        VoicePhase.Idle -> T.s(R.string.vm_tap)
+    }
+
+    Box(Modifier.fillMaxSize().background(colors.background)) {
+        Box(
+            Modifier
+                .fillMaxSize()
+                .background(
+                    Brush.verticalGradient(
+                        0f to colors.glowWarm,
+                        0.6f to colors.background,
+                        1f to colors.glowCool
+                    )
+                )
+                .safeDrawingPadding()
+        ) {
+            Column(Modifier.fillMaxSize().padding(horizontal = Space.gutter), horizontalAlignment = Alignment.CenterHorizontally) {
+                Row(Modifier.fillMaxWidth().padding(top = Space.s), horizontalArrangement = Arrangement.End) {
+                    LinkButton(text = T.s(R.string.c_done), onClick = onClose)
+                }
+                Spacer(Modifier.height(Space.xl))
+                Box(Modifier.size(220.dp), contentAlignment = Alignment.Center) {
+                    Canvas(Modifier.fillMaxSize()) {
+                        val base = size.minDimension / 4.2f
+                        for (i in 3 downTo 1) drawCircle(colors.accent.copy(alpha = 0.08f * (4 - i)), radius = base * (1f + 0.34f * i * pulse))
+                    }
+                    TokitoSpirit(
+                        Modifier.size(132.dp).graphicsLayer { transformOrigin = TransformOrigin(0.5f, 1f); scaleY = 0.9f + 0.1f * pulse; scaleX = 1.1f - 0.1f * pulse },
+                        look = { gaze }, open = blink
+                    )
+                }
+                Spacer(Modifier.height(Space.l))
+                Text(phaseText, style = MaterialTheme.typography.titleLarge, color = colors.textHigh, textAlign = TextAlign.Center,
+                    modifier = Modifier.semantics { liveRegion = androidx.compose.ui.semantics.LiveRegionMode.Polite })
+                session.note?.let {
+                    Text(it, style = MaterialTheme.typography.bodyMedium, color = colors.warning, textAlign = TextAlign.Center, modifier = Modifier.padding(top = Space.xs))
+                }
+                Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(vertical = Space.m)) {
+                    if (!Downloads.isInstalled(context, session.voice.pack)) InsetGroup(edgeToEdge = true) { row("pack") { PackRow(session.voice.pack) } }
+                    if (session.heard.isNotBlank()) Text(session.heard, style = MaterialTheme.typography.titleMedium, color = colors.textMid, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
+                    if (session.reply.isNotBlank()) {
+                        Spacer(Modifier.height(Space.m))
+                        Text(session.reply, style = MaterialTheme.typography.bodyLarge, color = colors.textHigh, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
+                    }
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(Space.s), verticalAlignment = Alignment.CenterVertically) {
+                    for (l in VoiceLang.entries) {
+                        val on = session.voice.lang == l
+                        Text(
+                            l.code.uppercase(),
+                            style = MaterialTheme.typography.labelLarge,
+                            color = if (on) colors.onAccent else colors.textHigh,
+                            modifier = Modifier.clip(CircleShape).background(if (on) colors.accentFill else colors.card)
+                                .clickable(role = Role.RadioButton) { session.setLang(l) }
+                                .padding(horizontal = Space.l, vertical = Space.s)
+                        )
+                    }
+                }
+                Spacer(Modifier.height(Space.s))
+                Row(horizontalArrangement = Arrangement.spacedBy(Space.s), verticalAlignment = Alignment.CenterVertically) {
+                    for (g in VoiceGender.entries) {
+                        val on = session.voice.gender == g
+                        Text(
+                            T.s(if (g == VoiceGender.Female) R.string.vm_female else R.string.vm_male),
+                            style = MaterialTheme.typography.labelLarge,
+                            color = if (on) colors.onAccent else colors.textHigh,
+                            modifier = Modifier.clip(CircleShape).background(if (on) colors.accentFill else colors.card)
+                                .clickable(role = Role.RadioButton) { session.setGender(g) }
+                                .padding(horizontal = Space.l, vertical = Space.s)
+                        )
+                    }
+                }
+                Spacer(Modifier.height(Space.m))
+                Box(Modifier.padding(bottom = Space.xl)) {
+                    if (session.phase == VoicePhase.Idle) PrimaryButton(text = T.s(R.string.vm_talk), onClick = { session.listen() })
+                    else SecondaryButton(text = T.s(R.string.vm_stop), onClick = { session.interrupt() })
+                }
+            }
+        }
+    }
+}

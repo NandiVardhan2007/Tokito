@@ -1,0 +1,1077 @@
+@file:OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+package com.teamtokito.tokito.ui.screens
+
+import androidx.compose.runtime.withFrameNanos
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.foundation.layout.wrapContentHeight
+import com.teamtokito.tokito.R
+import com.teamtokito.tokito.ui.T
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.LiveRegionMode
+
+import android.net.Uri
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.MutableTransitionState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.slideInVertically
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.ime
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.union
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import com.teamtokito.tokito.TokitoApp
+import com.teamtokito.tokito.automation.AssistantIntentDispatcher
+import com.teamtokito.tokito.automation.ChatAttachment
+import com.teamtokito.tokito.automation.ChatContextManager
+import com.teamtokito.tokito.automation.ChatPreferences
+import com.teamtokito.tokito.automation.ContextWindowReport
+import com.teamtokito.tokito.db.CapturedEvent
+import com.teamtokito.tokito.db.entities.ChatHistoryEntity
+import com.teamtokito.tokito.db.entities.Memory
+import com.teamtokito.tokito.db.entities.NotificationEntity
+import com.teamtokito.tokito.documents.extractAttachmentFromUri
+import com.teamtokito.tokito.models.ModelCatalog
+import com.teamtokito.tokito.models.ModelItem
+import com.teamtokito.tokito.models.Pack
+import com.teamtokito.tokito.services.TtsEngine
+import androidx.compose.foundation.layout.heightIn
+import com.teamtokito.tokito.ui.components.AiTextLoading
+import com.teamtokito.tokito.ui.components.JumpPill
+import com.teamtokito.tokito.ui.components.ReplyActions
+import com.teamtokito.tokito.ui.components.AppleSymbols
+import com.teamtokito.tokito.ui.components.BarIconButton
+import com.teamtokito.tokito.ui.components.LargeTitleScaffold
+import com.teamtokito.tokito.ui.components.LargeTitleSubtitle
+import com.teamtokito.tokito.ui.components.LocalBottomChrome
+import com.teamtokito.tokito.ui.components.MarkdownMessageText
+import com.teamtokito.tokito.ui.components.Motion
+import com.teamtokito.tokito.ui.components.Space
+import com.teamtokito.tokito.ui.components.TokitoAddActionMenu
+import com.teamtokito.tokito.ui.components.TokitoSpirit
+import com.teamtokito.tokito.ui.components.copyToClipboard
+import com.teamtokito.tokito.ui.components.rememberBlink
+import com.teamtokito.tokito.ui.components.pressScale
+import com.teamtokito.tokito.ui.components.rememberHaptics
+import com.teamtokito.tokito.ui.components.rememberReducedMotion
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.text.style.TextAlign
+import com.teamtokito.tokito.ui.components.BentoRow
+import com.teamtokito.tokito.ui.components.InsetGroup
+import com.teamtokito.tokito.ui.components.PackRow
+import com.teamtokito.tokito.ui.components.PastelCard
+import com.teamtokito.tokito.ui.components.appear
+import com.teamtokito.tokito.ui.theme.Pastel
+import com.teamtokito.tokito.ui.theme.Tokito
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
+
+data class ChatMessage(
+    val id: Int = 0,
+    val text: String,
+    val isUser: Boolean,
+    val timestamp: Long = System.currentTimeMillis(),
+    val actionLabel: String? = null,
+    val failed: Boolean = false,
+    val routedModelBadge: String? = null,
+    val promptTokens: Int = 0,
+    val contextMaxTokens: Int = 0,
+    val attachmentLabel: String? = null,
+    val isStreaming: Boolean = false,
+    val key: String = java.util.UUID.randomUUID().toString()
+)
+
+private fun ModelItem.displayLabel(): String =
+    if (isRuleBased) "Instant Mode" else name
+
+private fun ChatHistoryEntity.toChatMessage(): ChatMessage = ChatMessage(
+    id = id,
+    text = message,
+    isUser = role == "user",
+    timestamp = timestamp,
+    actionLabel = actionLabel,
+    failed = failed,
+    routedModelBadge = routedModelBadge,
+    promptTokens = promptTokens,
+    contextMaxTokens = contextMaxTokens,
+    attachmentLabel = attachmentLabel
+)
+
+@OptIn(ExperimentalLayoutApi::class, ExperimentalMaterial3Api::class)
+@Composable
+fun AskScreen(
+    events: List<CapturedEvent>,
+    notifications: List<NotificationEntity>,
+    chatHistory: List<ChatHistoryEntity>,
+    memories: List<Memory>,
+    dispatcher: AssistantIntentDispatcher,
+    onSaveMessage: (ChatHistoryEntity) -> Unit,
+    onClearChatHistory: () -> Unit = {},
+    onDeleteThread: (String) -> Unit = {},
+    onDeleteMessagesFrom: (String, Long) -> Unit = { _, _ -> },
+    onSaveMemory: (key: String, value: String) -> Unit = { _, _ -> },
+    ttsEngine: TtsEngine? = null
+) {
+    val colors = Tokito.colors
+    val context = LocalContext.current
+    val columns = if (androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp < 360 ||
+        androidx.compose.ui.platform.LocalDensity.current.fontScale > 1.3f) 1 else 2
+    val app = context.applicationContext as? TokitoApp
+    val listState = rememberLazyListState()
+    val scope = rememberCoroutineScope()
+    val haptics = rememberHaptics()
+
+    var activeModelId by remember { mutableStateOf(ModelCatalog.getActiveModelId(context)) }
+    androidx.lifecycle.compose.LifecycleResumeEffect(context) {
+        activeModelId = ModelCatalog.getActiveModelId(context)
+        onPauseOrDispose { }
+    }
+    var chatSettings by remember { mutableStateOf(ChatPreferences.load(context)) }
+    var showChatHistorySheet by remember { mutableStateOf(false) }
+    var showContextSheet by remember { mutableStateOf(false) }
+    val activeModel = remember(activeModelId) {
+        ModelCatalog.getModelById(activeModelId)
+            ?: ModelCatalog.getModelById(ModelCatalog.ID_RULE_BASED)
+            ?: ModelCatalog.models.first()
+    }
+
+    // Opening Ask always starts a fresh chat; earlier ones stay in the history sheet.
+    var activeThreadId by remember(Unit) { mutableStateOf("thread-${System.currentTimeMillis()}") }
+
+    val threadEntities = remember(chatHistory, activeThreadId) {
+        chatHistory
+            .filter { it.threadId.ifBlank { ChatHistoryEntity.DEFAULT_THREAD_ID } == activeThreadId }
+            .sortedWith(compareBy<ChatHistoryEntity> { it.timestamp }.thenBy { it.id })
+    }
+    val threadMessages = remember(threadEntities) {
+        threadEntities.map { it.toChatMessage() }
+    }
+
+    var input by remember { mutableStateOf("") }
+    var thinking by remember { mutableStateOf(false) }
+    var showThinkingDots by remember { mutableStateOf(false) }
+    var cancelRequested by remember { mutableStateOf(false) }
+    var streamingMessage by remember { mutableStateOf<ChatMessage?>(null) }
+    var pinnedSummary by remember(activeThreadId) { mutableStateOf<String?>(null) }
+    var measuredReport by remember(activeThreadId) { mutableStateOf<ContextWindowReport?>(null) }
+    var pendingAttachment by remember { mutableStateOf<ChatAttachment?>(null) }
+    var isScanningAttachment by remember { mutableStateOf(false) }
+
+    var editingFromTimestamp by remember(activeThreadId) { mutableStateOf<Long?>(null) }
+    var speakingTimestamp by remember { mutableStateOf<Long?>(null) }
+    var inlineStatus by remember { mutableStateOf<Pair<String, Boolean>?>(null) }
+
+    var liveFrom by remember { mutableIntStateOf(Int.MAX_VALUE) }
+
+    val liveReport = remember(threadEntities, input, activeModelId, chatSettings, pendingAttachment, measuredReport, thinking) {
+        val measured = measuredReport
+        if (thinking && measured != null) {
+            measured
+        } else {
+            ChatContextManager.estimateThreadUsage(
+                history = threadEntities,
+                draftInput = input,
+                modelId = activeModelId,
+                settings = chatSettings,
+                attachment = pendingAttachment
+            )
+        }
+    }
+
+    fun startNewThread() {
+        if (thinking) return
+        activeThreadId = "thread-${System.currentTimeMillis()}"
+        pinnedSummary = null
+        measuredReport = null
+        pendingAttachment = null
+        editingFromTimestamp = null
+        input = ""
+    }
+
+    fun attachFromUri(uri: Uri?, emptyMessage: String) {
+        if (uri == null) return
+        isScanningAttachment = true
+        scope.launch {
+            val attachment = withContext(Dispatchers.IO) {
+                extractAttachmentFromUri(context, uri)
+            }
+            isScanningAttachment = false
+            if (attachment != null && attachment.extractedText.isNotBlank()) {
+                pendingAttachment = attachment
+                haptics.confirm()
+            } else {
+                inlineStatus = emptyMessage to true
+            }
+        }
+    }
+
+    val mediaPickerLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.PickVisualMedia()
+    ) { uri: Uri? ->
+        attachFromUri(uri, T.s(R.string.ask_no_text))
+    }
+
+    val filePickerLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenDocument()
+    ) { uri: Uri? ->
+        attachFromUri(uri, T.s(R.string.ask_bad_file))
+    }
+
+    DisposableEffect(Unit) {
+        onDispose {
+            ttsEngine?.stop()
+        }
+    }
+
+    LaunchedEffect(thinking, streamingMessage?.text) {
+        showThinkingDots = false
+        if (thinking && streamingMessage?.text.isNullOrEmpty()) {
+            delay(220)
+            if (thinking && streamingMessage?.text.isNullOrEmpty()) {
+                showThinkingDots = true
+            }
+        }
+    }
+
+    val displayMessages = remember(threadMessages, streamingMessage) {
+        val stream = streamingMessage
+        if (stream != null && stream.text.isNotEmpty()) threadMessages + stream else threadMessages
+    }
+
+    // A turn starts with your message and holds the replies to it.
+    val turns = remember(displayMessages) {
+        val out = mutableListOf<MutableList<ChatMessage>>()
+        for (m in displayMessages) {
+            if (m.isUser || out.isEmpty()) out += mutableListOf(m) else out.last() += m
+        }
+        out.toList()
+    }
+    fun turnKey(turn: List<ChatMessage>) = "turn-$activeThreadId-${turn.first().id}-${turn.first().timestamp}"
+
+    // When you send, your message moves to the top and the reply is written into the room below it,
+    // so nothing scrolls while the reply streams and what you are reading stays put.
+    var pendingPinTs by remember { mutableStateOf<Long?>(null) }
+    var pinnedKey by remember(activeThreadId) { mutableStateOf<String?>(null) }
+    // The newest turn without the blank room reserved under it.
+    var lastTurnPx by remember(activeThreadId) { mutableIntStateOf(0) }
+    val focusManager = androidx.compose.ui.platform.LocalFocusManager.current
+    val density = androidx.compose.ui.platform.LocalDensity.current
+    val viewportDp by remember(listState) {
+        androidx.compose.runtime.derivedStateOf {
+            val info = listState.layoutInfo
+            with(density) { (info.viewportSize.height - info.beforeContentPadding - info.afterContentPadding).toDp() }
+        }
+    }
+    LaunchedEffect(turns.size, pendingPinTs) {
+        val ts = pendingPinTs ?: return@LaunchedEffect
+        val last = turns.lastOrNull() ?: return@LaunchedEffect
+        if (last.first().isUser && last.first().timestamp >= ts) {
+            pinnedKey = turnKey(last)
+            pendingPinTs = null
+            // The room under the message exists only after the next layout.
+            repeat(2) { withFrameNanos { } }
+            // Items before the turns: the large title, and the status line when it is showing.
+            listState.animateScrollToItem(1 + (if (inlineStatus != null) 1 else 0) + turns.lastIndex)
+        }
+    }
+
+    fun runTurn(
+        query: String,
+        priorHistory: List<ChatHistoryEntity>,
+        threadTitleHint: String,
+        attachment: ChatAttachment?,
+        saveUserMessage: Boolean
+    ) {
+        thinking = true
+        cancelRequested = false
+        streamingMessage = ChatMessage(
+            text = "",
+            isUser = false,
+            actionLabel = "Thinking",
+            routedModelBadge = activeModel.displayLabel(),
+            isStreaming = true
+        )
+
+        val userTs = System.currentTimeMillis()
+        if (saveUserMessage) {
+            liveFrom = minOf(liveFrom, threadMessages.size)
+            pendingPinTs = userTs
+            onSaveMessage(
+                ChatHistoryEntity(
+                    role = "user",
+                    message = query,
+                    timestamp = userTs,
+                    threadId = activeThreadId,
+                    threadTitle = threadTitleHint,
+                    attachmentLabel = attachment?.label
+                )
+            )
+        }
+
+        scope.launch {
+            try {
+                val response = dispatcher.processChatTurn(
+                    query = query,
+                    history = priorHistory,
+                    events = events,
+                    memories = memories,
+                    settings = chatSettings,
+                    attachment = attachment,
+                    forcedSummary = pinnedSummary,
+                    shouldSpeak = false,
+                    onSaveMemory = { key, value -> onSaveMemory(key, value) },
+                    onContextBuilt = { report -> measuredReport = report },
+                    onStreamChunk = { partial ->
+                        if (!cancelRequested) {
+                            streamingMessage = streamingMessage?.copy(
+                                text = partial,
+                                actionLabel = "Streaming",
+                                isStreaming = true
+                            )
+                        }
+                    },
+                    isCancelled = { cancelRequested }
+                )
+
+                val finalReport = response.contextReport ?: measuredReport
+                val finalMessage = if (response.wasStoppedEarly && !streamingMessage?.text.isNullOrBlank()) {
+                    streamingMessage!!.text
+                } else {
+                    response.message
+                }
+
+                onSaveMessage(
+                    ChatHistoryEntity(
+                        role = "assistant",
+                        message = finalMessage,
+                        timestamp = System.currentTimeMillis(),
+                        threadId = activeThreadId,
+                        threadTitle = threadTitleHint,
+                        actionLabel = response.actionLabel,
+                        routedModelBadge = response.routedModelBadge,
+                        failed = !response.actionSuccess,
+                        promptTokens = finalReport?.usedPromptTokens ?: 0,
+                        contextMaxTokens = finalReport?.totalWindowTokens ?: 0
+                    )
+                )
+                if (response.actionSuccess) haptics.confirm() else haptics.reject()
+            } catch (cancel: kotlinx.coroutines.CancellationException) {
+                throw cancel
+            } catch (e: Exception) {
+                onSaveMessage(
+                    ChatHistoryEntity(
+                        role = "assistant",
+                        message = T.s(R.string.ask_wrong, e.message ?: T.s(R.string.ask_unknown)),
+                        timestamp = System.currentTimeMillis(),
+                        threadId = activeThreadId,
+                        threadTitle = threadTitleHint,
+                        actionLabel = "Error",
+                        failed = true
+                    )
+                )
+                haptics.reject()
+            } finally {
+                streamingMessage = null
+                thinking = false
+                cancelRequested = false
+            }
+        }
+    }
+
+    fun send(text: String) {
+        val attachmentToSend = pendingAttachment
+        val query = text.trim().ifEmpty {
+            when {
+                attachmentToSend != null -> T.s(R.string.ask_sum_file)
+                else -> ""
+            }
+        }
+        if (query.isEmpty() || thinking) return
+        inlineStatus = null
+        val editCutoff = editingFromTimestamp
+        val priorHistory = if (editCutoff != null) {
+            onDeleteMessagesFrom(activeThreadId, editCutoff)
+            threadEntities.filter { it.timestamp < editCutoff }
+        } else {
+            threadEntities
+        }
+        val titleHint = priorHistory.firstOrNull { it.role == "user" }?.threadTitle?.takeIf { it.isNotBlank() }
+            ?: priorHistory.firstOrNull { it.role == "user" }?.message?.take(48)
+            ?: query.take(48)
+
+        input = ""
+        pendingAttachment = null
+        editingFromTimestamp = null
+        // Otherwise the keyboard comes back over the reply when the field is enabled again.
+        focusManager.clearFocus()
+        runTurn(
+            query = query,
+            priorHistory = priorHistory,
+            threadTitleHint = titleHint,
+            attachment = attachmentToSend,
+            saveUserMessage = true
+        )
+    }
+
+    fun regenerateAssistantReply(assistantMsg: ChatMessage) {
+        if (thinking) return
+        val idx = threadEntities.indexOfFirst { it.id == assistantMsg.id && it.timestamp == assistantMsg.timestamp }
+        if (idx <= 0) return
+        val precedingUser = threadEntities.subList(0, idx).lastOrNull { it.role == "user" } ?: return
+        val priorBeforeAssistant = threadEntities.subList(0, idx)
+        onDeleteMessagesFrom(activeThreadId, assistantMsg.timestamp)
+        val titleHint = threadEntities.firstOrNull { it.threadTitle.isNotBlank() }?.threadTitle ?: precedingUser.message.take(48)
+        runTurn(
+            query = precedingUser.message,
+            priorHistory = priorBeforeAssistant,
+            threadTitleHint = titleHint,
+            attachment = null,
+            saveUserMessage = false
+        )
+    }
+
+    LargeTitleScaffold(
+        title = T.s(R.string.tab_ask),
+        subtitle = { LargeTitleSubtitle(T.s(R.string.ask_sub)) },
+        listState = listState,
+        actions = {
+            if (displayMessages.isNotEmpty() || !pinnedSummary.isNullOrBlank()) BarIconButton(
+                icon = AppleSymbols.Plus,
+                contentDescription = T.s(R.string.ask_new_chat),
+                onClick = {
+                    haptics.tick()
+                    startNewThread()
+                }
+            )
+            BarIconButton(
+                icon = AppleSymbols.History,
+                contentDescription = T.s(R.string.ask_convs),
+                tint = colors.textHigh,
+                onClick = { showChatHistorySheet = true }
+            )
+        },
+        bottomBar = {
+            val away by remember(listState, activeThreadId) { androidx.compose.runtime.derivedStateOf {
+                val info = listState.layoutInfo
+                val last = info.visibleItemsInfo.lastOrNull()
+                last != null && (last.index < info.totalItemsCount - 1 || last.offset + lastTurnPx > info.viewportEndOffset - info.afterContentPadding + 1)
+            } }
+            Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.BottomCenter) {
+                Column(modifier = Modifier.widthIn(max = 760.dp).fillMaxWidth()) {
+                    Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                        JumpPill(
+                            show = away && displayMessages.isNotEmpty(),
+                            streaming = thinking,
+                            onClick = {
+                                val info = listState.layoutInfo
+                                val room = info.viewportEndOffset - info.afterContentPadding
+                                scope.launch { listState.animateScrollToItem((info.totalItemsCount - 1).coerceAtLeast(0), (lastTurnPx - room).coerceAtLeast(0)) }
+                            }
+                        )
+                    }
+                    Composer(
+                    value = input,
+                    onValueChange = { input = it },
+                    canSend = (input.isNotBlank() || pendingAttachment != null) && !thinking,
+                    isGenerating = thinking,
+                    isScanningAttachment = isScanningAttachment,
+                    attachment = pendingAttachment,
+                    editingActive = editingFromTimestamp != null,
+                    onClearAttachment = { pendingAttachment = null },
+                    onCancelEdit = {
+                        editingFromTimestamp = null
+                        input = ""
+                    },
+                    onPickFile = {
+                        haptics.tick()
+                        filePickerLauncher.launch(arrayOf("image/*", "application/pdf", "text/*"))
+                    },
+                    onPickPhotos = {
+                        haptics.tick()
+                        mediaPickerLauncher.launch(
+                            PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
+                        )
+                    },
+                    onOpenControls = {
+                        haptics.tick()
+                        showContextSheet = true
+                    },
+                    onSend = {
+                        haptics.press()
+                        send(input)
+                    },
+                    onStopGenerating = {
+                        haptics.press()
+                        cancelRequested = true
+                    }
+                )
+                }
+            }
+        }
+    ) {
+
+        inlineStatus?.let { (msg, isError) ->
+            item(key = "inline-status") {
+                Text(
+                    text = msg,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = if (isError) colors.danger else colors.accentText,
+                    modifier = Modifier
+                        .padding(horizontal = Space.gutter, vertical = Space.xs)
+                        .semantics { liveRegion = LiveRegionMode.Polite }
+                )
+            }
+        }
+        if (displayMessages.isEmpty() && !thinking) {
+            item(key = "suggestions") {
+                AskSuggestions(activeModel, onAsk = {
+                    haptics.press()
+                    send(it)
+                })
+            }
+        }
+        itemsIndexed(
+            items = turns,
+            key = { _, turn -> turnKey(turn) }
+        ) { turnIndex, turn ->
+            val key = turnKey(turn)
+            val isLastTurn = turnIndex == turns.lastIndex
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .animateItem(placementSpec = Motion.standard())
+                    .then(if (key == pinnedKey && viewportDp > 0.dp) Modifier.heightIn(min = viewportDp) else Modifier)
+                    .wrapContentHeight(Alignment.Top)
+                    .onSizeChanged { if (isLastTurn) lastTurnPx = it.height }
+                    .padding(horizontal = Space.gutter, vertical = Space.s),
+                verticalArrangement = Arrangement.spacedBy(Space.l)
+            ) {
+                turn.forEach { msg ->
+                    if (msg.isUser) {
+                        UserBubble(
+                            msg = msg,
+                            animateIn = displayMessages.indexOf(msg) >= liveFrom,
+                            onCopy = {
+                                copyToClipboard(context, msg.text)
+                                haptics.tick()
+                                inlineStatus = T.s(R.string.ask_copied) to false
+                            },
+                            onEdit = if (!thinking) ({
+                                editingFromTimestamp = msg.timestamp
+                                input = msg.text
+                                haptics.tick()
+                            }) else null
+                        )
+                    } else {
+                        ReplyBlock(
+                            msg = msg,
+                            onCopy = { copyToClipboard(context, msg.text) },
+                            onCopyCode = { code ->
+                                copyToClipboard(context, code)
+                                haptics.tick()
+                                inlineStatus = T.s(R.string.ask_code_copied) to false
+                            },
+                            // Retry sits under the newest reply only.
+                            onRegenerate = if (isLastTurn && msg === turn.last() && !msg.isStreaming && !thinking) ({
+                                regenerateAssistantReply(msg)
+                            }) else null,
+                            isSpeaking = speakingTimestamp == msg.timestamp,
+                            onToggleSpeak = if (!msg.isStreaming && ttsEngine != null) ({
+                                haptics.tick()
+                                if (speakingTimestamp == msg.timestamp) {
+                                    ttsEngine.stop()
+                                    speakingTimestamp = null
+                                } else {
+                                    speakingTimestamp = msg.timestamp
+                                    ttsEngine.speak(msg.text)
+                                }
+                            }) else null
+                        )
+                    }
+                }
+                if (isLastTurn && showThinkingDots) {
+                    AiTextLoading(Modifier.semantics { liveRegion = LiveRegionMode.Polite })
+                }
+            }
+        }
+    }
+
+    if (showContextSheet) {
+        ContextWindowSheet(
+            report = liveReport,
+            settings = chatSettings,
+            compactedSummary = pinnedSummary,
+            hasTurnsToCompact = threadEntities.size >= 4,
+            onUpdateSettings = { updated ->
+                chatSettings = updated
+                ChatPreferences.save(context, updated)
+                haptics.tick()
+            },
+            onCompactNow = {
+                val older = if (threadEntities.size > 4) threadEntities.dropLast(4) else threadEntities
+                val summary = ChatContextManager.compactHistorySummary(older)
+                if (summary.isNotBlank()) {
+                    pinnedSummary = summary
+                    haptics.confirm()
+                    inlineStatus = T.s(R.string.ask_compacted) to false
+                }
+            },
+            onNewChat = { startNewThread() },
+            onDismiss = { showContextSheet = false }
+        )
+    }
+
+    if (showChatHistorySheet) {
+        ThreadedChatHistorySheet(
+            history = chatHistory,
+            activeThreadId = activeThreadId,
+            onSelectThread = { selectedId ->
+                activeThreadId = selectedId
+                pinnedSummary = null
+                editingFromTimestamp = null
+                input = ""
+            },
+            onDeleteThread = { deletedId ->
+                onDeleteThread(deletedId)
+                if (deletedId == activeThreadId) startNewThread()
+                haptics.tick()
+            },
+            onNewChat = { startNewThread() },
+            onClearAll = {
+                onClearChatHistory()
+                startNewThread()
+                haptics.confirm()
+            },
+            onDismiss = { showChatHistorySheet = false }
+        )
+    }
+}
+
+/** An empty chat: the spirit, and what it can do as questions that are sent with one tap. */
+@Composable
+private fun AskSuggestions(activeModel: ModelItem, onAsk: (String) -> Unit) {
+    val colors = Tokito.colors
+    Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+        Box(
+            Modifier.size(232.dp).drawBehind { for (i in 3 downTo 1) drawCircle(colors.accent.copy(alpha = 0.05f * (4 - i)), radius = size.minDimension / 2 * (0.55f + 0.15f * i)) },
+            contentAlignment = Alignment.Center
+        ) { TokitoSpirit(Modifier.size(150.dp).appear(0), look = { 0f }, open = rememberBlink()) }
+        Text(T.s(R.string.ask_hello), style = MaterialTheme.typography.headlineMedium, color = colors.textHigh, textAlign = TextAlign.Center, modifier = Modifier.padding(horizontal = Space.gutter))
+        Text(T.s(R.string.ask_hello_d), style = MaterialTheme.typography.bodyMedium, color = colors.textMid, textAlign = TextAlign.Center, modifier = Modifier.padding(horizontal = Space.xxxl).padding(top = Space.xs, bottom = Space.xl))
+        if (activeModel.isRuleBased) Box(Modifier.padding(bottom = Space.m)) { InsetGroup { row("ai") { PackRow(Pack.Ai) } } }
+        val due = T.s(R.string.ask_q_due); val cal = T.s(R.string.ask_q_cal); val rem = T.s(R.string.ask_q_rem); val scam = T.s(R.string.ask_q_scam)
+        BentoRow(
+            1.25f to { m -> PastelCard(due, Pastel.Mint, AppleSymbols.CheckCircle, m.appear(1)) { onAsk(due) } },
+            1f to { m -> PastelCard(cal, Pastel.Lavender, AppleSymbols.Calendar, m.appear(2)) { onAsk(cal) } }
+        )
+        BentoRow(
+            1f to { m -> PastelCard(rem, Pastel.Yellow, AppleSymbols.Alarm, m.appear(3)) { onAsk(rem) } },
+            1.25f to { m -> PastelCard(scam, Pastel.Pink, AppleSymbols.ShieldAlert, m.appear(4)) { onAsk(scam) } }
+        )
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun Composer(
+    value: String,
+    onValueChange: (String) -> Unit,
+    canSend: Boolean,
+    isGenerating: Boolean,
+    isScanningAttachment: Boolean,
+    attachment: ChatAttachment?,
+    editingActive: Boolean,
+    onClearAttachment: () -> Unit,
+    onCancelEdit: () -> Unit,
+    onPickFile: () -> Unit,
+    onPickPhotos: () -> Unit,
+    onOpenControls: () -> Unit,
+    onSend: () -> Unit,
+    onStopGenerating: () -> Unit
+) {
+    val colors = Tokito.colors
+    val chrome = LocalBottomChrome.current
+    var showAttachTray by remember { mutableStateOf(false) }
+    LaunchedEffect(isGenerating) {
+        if (isGenerating) showAttachTray = false
+    }
+    val actionFill by animateColorAsState(
+        targetValue = when {
+            isGenerating -> colors.danger
+            canSend -> colors.accentFill
+            else -> colors.fill
+        },
+        animationSpec = Motion.standard(),
+        label = "sendFill"
+    )
+    val actionGlyph by animateColorAsState(
+        targetValue = if (isGenerating || canSend) colors.onAccent else colors.textLow,
+        animationSpec = Motion.standard(),
+        label = "sendGlyph"
+    )
+
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(Brush.verticalGradient(0f to colors.background.copy(alpha = 0f), 0.3f to colors.background.copy(alpha = 0.94f), 1f to colors.background))
+            .windowInsetsPadding(WindowInsets.ime.union(WindowInsets(bottom = chrome)))
+            .padding(horizontal = Space.gutter, vertical = Space.xs),
+        verticalArrangement = Arrangement.spacedBy(Space.s)
+    ) {
+        if (editingActive || attachment != null || isScanningAttachment) {
+            androidx.compose.foundation.layout.FlowRow(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+                itemVerticalAlignment = Alignment.CenterVertically
+            ) {
+                if (editingActive) {
+                    ComposerBannerChip(
+                        icon = AppleSymbols.Reply,
+                        label = T.s(R.string.ask_editing),
+                        tint = colors.accentText,
+                        onClear = onCancelEdit
+                    )
+                }
+                if (isScanningAttachment) {
+                    ComposerBannerChip(
+                        icon = AppleSymbols.DocText,
+                        label = T.s(R.string.ask_reading),
+                        tint = colors.accent,
+                        onClear = null
+                    )
+                } else if (attachment != null) {
+                    ComposerBannerChip(
+                        icon = AppleSymbols.DocText,
+                        label = T.s(R.string.ask_chars, attachment.label, attachment.extractedText.length),
+                        tint = colors.accentText,
+                        onClear = onClearAttachment
+                    )
+                }
+            }
+        }
+
+        Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.CenterStart) {
+            TokitoAddActionMenu(
+                visible = showAttachTray && !isGenerating && !isScanningAttachment,
+                onUploadFileClick = {
+                    showAttachTray = false
+                    onPickFile()
+                },
+                onPhotosClick = {
+                    showAttachTray = false
+                    onPickPhotos()
+                },
+                onControlsClick = {
+                    showAttachTray = false
+                    onOpenControls()
+                }
+            )
+        }
+
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(Space.cardRadius))
+                .background(colors.surfaceRaised)
+                .padding(6.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            val attachInteraction = remember { MutableInteractionSource() }
+            val plusRot by animateFloatAsState(
+                targetValue = if (showAttachTray) 45f else 0f,
+                animationSpec = Motion.snappy(),
+                label = "askPlusRot"
+            )
+            Box(
+                modifier = Modifier
+                    .size(Space.touch)
+                    .pressScale(attachInteraction, 0.9f)
+                    .clip(CircleShape)
+                    .background(if (showAttachTray) colors.accent.copy(alpha = 0.16f) else Color.Transparent)
+                    .clickable(
+                        interactionSource = attachInteraction,
+                        indication = null,
+                        enabled = !isGenerating && !isScanningAttachment,
+                        role = Role.Button,
+                        onClick = { showAttachTray = !showAttachTray }
+                    ),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = AppleSymbols.Plus,
+                    contentDescription = if (showAttachTray) T.s(R.string.ask_hide_att) else T.s(R.string.ask_attach),
+                    tint = if (showAttachTray) colors.accentText else if (!isGenerating) colors.textMid else colors.textLow,
+                    modifier = Modifier
+                        .size(18.dp)
+                        .graphicsLayer { rotationZ = plusRot }
+                )
+            }
+
+            BasicTextField(
+                value = value,
+                onValueChange = onValueChange,
+                modifier = Modifier.weight(1f).padding(vertical = Space.l, horizontal = Space.xs),
+                textStyle = MaterialTheme.typography.bodyLarge.copy(color = colors.textHigh),
+                cursorBrush = SolidColor(colors.accent),
+                maxLines = 4,
+                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
+                keyboardActions = KeyboardActions(onSend = { if (canSend) onSend() }),
+                decorationBox = { inner ->
+                    Box {
+                        if (value.isEmpty()) {
+                            Text(
+                                text = if (isGenerating) T.s(R.string.ask_replying) else T.s(R.string.ask_anything),
+                                style = MaterialTheme.typography.bodyLarge,
+                                color = colors.textMid
+                            )
+                        }
+                        inner()
+                    }
+                }
+            )
+            if (value.isNotEmpty() && !isGenerating) {
+                Box(
+                    modifier = Modifier
+                        .size(Space.touch)
+                        .clip(CircleShape)
+                        .clickable(
+                            interactionSource = remember { MutableInteractionSource() },
+                            indication = null,
+                            role = Role.Button,
+                            onClick = { onValueChange("") }
+                        ),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = AppleSymbols.ClearCircle,
+                        contentDescription = T.s(R.string.ask_clear),
+                        tint = colors.textLow,
+                        modifier = Modifier.size(18.dp)
+                    )
+                }
+            }
+
+            val interaction = remember { MutableInteractionSource() }
+            Box(
+                modifier = Modifier
+                    .size(Space.touch)
+                    .pressScale(interaction, 0.9f)
+                    .clickable(
+                        interactionSource = interaction,
+                        indication = null,
+                        enabled = isGenerating || canSend,
+                        role = Role.Button,
+                        onClick = { if (isGenerating) onStopGenerating() else onSend() }
+                    )
+                    .semantics { contentDescription = if (isGenerating) T.s(R.string.ask_stop) else T.s(R.string.c_send) },
+                contentAlignment = Alignment.Center
+            ) {
+                Box(
+                    modifier = Modifier.size(44.dp).clip(CircleShape).background(actionFill),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = if (isGenerating) AppleSymbols.StopFill else AppleSymbols.ArrowUp,
+                        contentDescription = null,
+                        tint = actionGlyph,
+                        modifier = Modifier.size(if (isGenerating) 15.dp else 18.dp)
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ComposerBannerChip(
+    icon: ImageVector,
+    label: String,
+    tint: Color,
+    onClear: (() -> Unit)?
+) {
+    val colors = Tokito.colors
+    Row(
+        modifier = Modifier
+            .clip(CircleShape)
+            .background(colors.card)
+            .border(0.5.dp, colors.cardBorder, CircleShape)
+            .padding(horizontal = 10.dp, vertical = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(6.dp)
+    ) {
+        Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(14.dp))
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelMedium,
+            color = colors.textHigh,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.widthIn(max = 220.dp)
+        )
+        if (onClear != null) {
+            val clearInteraction = remember { MutableInteractionSource() }
+            Icon(
+                imageVector = AppleSymbols.ClearCircle,
+                contentDescription = T.s(R.string.c_remove),
+                tint = colors.textLow,
+                modifier = Modifier
+                    .size(16.dp)
+                    .pressScale(clearInteraction, 0.9f)
+                    .clip(CircleShape)
+                    .clickable(interactionSource = clearInteraction, indication = null, role = Role.Button, onClick = onClear)
+            )
+        }
+    }
+}
+
+/** Your message: a soft neutral bubble on the right. Tap to edit it, long-press to copy. */
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun UserBubble(
+    msg: ChatMessage,
+    animateIn: Boolean,
+    onCopy: () -> Unit,
+    onEdit: (() -> Unit)?,
+    modifier: Modifier = Modifier
+) {
+    val colors = Tokito.colors
+    val reduce = rememberReducedMotion()
+    val shown = remember { androidx.compose.animation.core.MutableTransitionState(reduce || !animateIn).apply { targetState = true } }
+    val shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp, bottomEnd = 8.dp, bottomStart = 24.dp)
+    val interaction = remember { MutableInteractionSource() }
+    Box(modifier = modifier.fillMaxWidth(), contentAlignment = Alignment.CenterEnd) {
+        androidx.compose.animation.AnimatedVisibility(
+            visibleState = shown,
+            enter = androidx.compose.animation.fadeIn(Motion.fade(250)) +
+                androidx.compose.animation.slideInVertically(Motion.standard()) { it / 3 }
+        ) {
+            Column(
+                modifier = Modifier
+                    .widthIn(max = 320.dp)
+                    .pressScale(interaction, 0.985f)
+                    .clip(shape)
+                    .background(colors.accentFill)
+                    .combinedClickable(
+                        interactionSource = interaction,
+                        indication = null,
+                        onClick = { onEdit?.invoke() },
+                        onLongClick = onCopy
+                    )
+                    .padding(horizontal = Space.l, vertical = Space.m)
+            ) {
+                if (!msg.attachmentLabel.isNullOrBlank()) {
+                    Row(
+                        modifier = Modifier.padding(bottom = Space.xs),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(Space.xs)
+                    ) {
+                        Icon(AppleSymbols.DocText, contentDescription = null, tint = colors.onAccent, modifier = Modifier.size(16.dp))
+                        Text(msg.attachmentLabel, style = MaterialTheme.typography.labelMedium, color = colors.onAccent, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
+                }
+                Text(msg.text, color = colors.onAccent, style = MaterialTheme.typography.bodyLarge)
+            }
+        }
+    }
+}
+
+/** The reply: plain text on the page (no bubble), a dot while it is being written, then its actions. */
+@Composable
+private fun ReplyBlock(
+    msg: ChatMessage,
+    onCopy: () -> Unit,
+    onCopyCode: (String) -> Unit,
+    onRegenerate: (() -> Unit)?,
+    isSpeaking: Boolean,
+    onToggleSpeak: (() -> Unit)?,
+    modifier: Modifier = Modifier
+) {
+    val colors = Tokito.colors
+    Column(modifier = modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(Space.s)) {
+        if (msg.failed) {
+            Text(
+                text = msg.actionLabel ?: T.s(R.string.ask_cant_finish),
+                style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
+                color = colors.warning
+            )
+        }
+        MarkdownMessageText(
+            text = msg.text,
+            textColor = colors.textHigh,
+            style = MaterialTheme.typography.bodyLarge,
+            onCopyCode = onCopyCode
+        )
+        if (!msg.isStreaming) {
+            androidx.compose.animation.AnimatedVisibility(
+                visible = true,
+                enter = androidx.compose.animation.fadeIn(Motion.fade(200, delayMs = 100))
+            ) {
+                ReplyActions(
+                    onCopy = onCopy,
+                    onRetry = onRegenerate,
+                    speaking = isSpeaking,
+                    onToggleSpeak = onToggleSpeak
+                )
+            }
+        }
+    }
+}

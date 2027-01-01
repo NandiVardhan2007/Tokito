@@ -1,0 +1,7 @@
+data/*
+!data/.gitkeep
+out/
+__pycache__/
+*.pyc
+train.jsonl
+eval_real.json

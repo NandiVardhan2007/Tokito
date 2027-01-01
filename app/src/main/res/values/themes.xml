@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- No system action bar: the app draws its own. Bar colours are set by enableEdgeToEdge(). -->
+    <style name="Theme.Tokito" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/tokito_background</item>
+    </style>
+
+    <!-- Starting window: the plain page; TokitoSplash draws the mark on the same colour. -->
+    <style name="Theme.Tokito.Starting" parent="Theme.SplashScreen">
+        <item name="windowSplashScreenBackground">@color/tokito_background</item>
+        <item name="windowSplashScreenAnimatedIcon">@drawable/splash_blank</item>
+        <item name="postSplashScreenTheme">@style/Theme.Tokito</item>
+    </style>
+</resources>

@@ -1,0 +1,17 @@
+package com.teamtokito.tokito.db.dao
+
+import androidx.room.*
+import com.teamtokito.tokito.db.entities.AutomationHistory
+import kotlinx.coroutines.flow.Flow
+
+@Dao
+interface AutomationHistoryDao {
+    @Query("SELECT COUNT(*) FROM automation_history")
+    fun observeCount(): Flow<Int>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertHistory(history: AutomationHistory): Long
+
+    @Query("DELETE FROM automation_history")
+    suspend fun deleteAllHistory()
+}
