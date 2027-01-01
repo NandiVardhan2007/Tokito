@@ -7,10 +7,10 @@ GEMMA = os.environ.get("CHAT") == "gemma"
 WORKERS = 1 if GEMMA else 3  # Gemma alone fills the memory
 
 def marks(prompt):
-    """The prompts are written with Qwen's chat marks; Gemma 4 has its own, the same ones the app uses."""
+    """The prompts are written with Qwen's chat marks; Gemma 4 has its own, the same ones the app uses (the runtime adds the start mark)."""
     if not GEMMA: return prompt
     text = prompt.split("<|im_start|>user\n", 1)[1].split("<|im_end|>", 1)[0]
-    return f"<bos><|turn>user\n{text}<turn|>\n<|turn>model\n"
+    return f"<|turn>user\n{text}<turn|>\n<|turn>model\n"
 
 def run(path, prompts):
     import litert_lm as lm
