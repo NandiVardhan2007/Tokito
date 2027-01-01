@@ -28,4 +28,4 @@ cd llm && python make_train.py   # train.jsonl and the real-message test set
 # In Colab (T4 GPU), upload the files of llm/ and the two it wrote, then:  !python train_llm.py  and  !sh convert.sh
 ```
 
-`eval_set.py` (written by us) and `eval_real.py` (real messages) are the tests; no training message is close to them. `test_model_file.py` scores a `.litertlm` file, which is what counts: packing it into 4 bits costs accuracy. `publish.py` uploads it.
+`eval_set.py` (written by us) and `eval_real.py` (real messages) are the tests; no training message is close to them. `test_model_file.py` scores a `.litertlm` file, which is what counts: packing it into 4 bits costs accuracy. Converting needs more memory than a free Colab has: the workflow "Convert the language model" does it on GitHub, and publishes the result.

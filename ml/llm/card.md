@@ -15,7 +15,18 @@ tags: [litert-lm, on-device, android, information-extraction]
 
 The `.litertlm` files themselves, on 172 messages kept out of training. "Fully right" means the task, its time, and nothing invented.
 
-@TABLE@
+| | Original, same 4-bit format | This model |
+|---|---|---|
+| **Fully right, all 172** | 66% | **91%** |
+| English (35) | 86% | 94% |
+| Hindi typed in English letters (17) | 71% | 94% |
+| Hindi (16) | 44% | 100% |
+| Telugu typed in English letters (13) | 38% | 77% |
+| Telugu (16) | 44% | 88% |
+| Real messages (75) | 69% | 89% |
+| Tasks noticed | 43 of 81 | 74 of 81 |
+| Tasks invented where there was none | 12 of 91 | 2 of 91 |
+| Right tool picked for a question | 13 of 18 | 18 of 18 |
 
 97 of the messages were written by the same team that wrote most of the training data; the 75 real ones, nearly all English, come from public SMS sets and are the fairer measure. The sets are small: read differences of a few messages as noise.
 

@@ -3,14 +3,21 @@ name: Convert the language model
 # Turns the weights trained by ml/llm/train_llm.py (in the Hugging Face repo, folder weights/) into the file the phone runs, tests that
 # file on the messages kept out of training, and uploads it next to the weights. Needs more memory than a free Colab has.
 # Run by hand only. Needs the repository secret HF_TOKEN, a Hugging Face write token.
+# With "publish" ticked it converts nothing: it puts the model card (ml/llm/card.md) up and makes the Hugging Face repo public.
 on:
   workflow_dispatch:
+    inputs:
+      publish:
+        description: Publish the converted model with its card
+        type: boolean
+        default: false
 
 permissions:
   contents: read
 
 jobs:
   convert:
+    if: ${{ !inputs.publish }}
     runs-on: ubuntu-latest
     timeout-minutes: 90
     env:
@@ -50,4 +57,25 @@ jobs:
           from huggingface_hub import HfApi
           c = HfApi().upload_file(repo_id=os.environ["REPO"], path_or_fileobj="tokito.litertlm", path_in_repo="tokito.litertlm", commit_message="Phone version")
           print("commit", c.oid, "bytes", os.path.getsize("tokito.litertlm"))
+          PY
+
+  publish:
+    if: ${{ inputs.publish }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Put up the card and make the repo public
+        env:
+          HF_TOKEN: ${{ secrets.HF_TOKEN }}
+        run: |
+          pip install -q huggingface_hub
+          python - <<'PY'
+          from huggingface_hub import HfApi
+          api, repo = HfApi(), "nandivardhandev/tokito-qwen3.5-0.8b"
+          api.upload_file(repo_id=repo, path_or_fileobj="ml/llm/card.md", path_in_repo="README.md", commit_message="Model card")
+          files = api.list_repo_files(repo)
+          if any(f.startswith("work/") for f in files): api.delete_folder("work", repo_id=repo, commit_message="Remove working files")
+          api.update_repo_settings(repo_id=repo, private=False)
+          print(api.model_info(repo).private, sorted(api.list_repo_files(repo)))
           PY
