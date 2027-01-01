@@ -1,0 +1,53 @@
+name: Convert the language model
+
+# Turns the weights trained by ml/llm/train_llm.py (in the Hugging Face repo, folder weights/) into the file the phone runs, tests that
+# file on the messages kept out of training, and uploads it next to the weights. Needs more memory than a free Colab has.
+# Run by hand only. Needs the repository secret HF_TOKEN, a Hugging Face write token.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  convert:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    env:
+      REPO: nandivardhandev/tokito-qwen3.5-0.8b
+    defaults:
+      run:
+        working-directory: ml/llm
+    steps:
+      - uses: actions/checkout@v4
+      - name: Add swap memory
+        run: |
+          D=$([ -d /mnt ] && [ "$(df --output=avail -BG /mnt | tail -1 | tr -dc 0-9)" -gt 30 ] && echo /mnt || echo /)
+          sudo fallocate -l 20G "$D/extra-swap" && sudo chmod 600 "$D/extra-swap" && sudo mkswap "$D/extra-swap" && sudo swapon "$D/extra-swap"
+          free -g; df -h / /mnt
+      - name: Install the converter
+        run: |
+          pip install -q uv
+          uv venv -q --python 3.12 conv
+          uv pip install -q --python conv/bin/python --prerelease=allow litert-torch-nightly litert-lm-api==0.21.0 huggingface_hub
+      - name: Fetch the weights
+        env:
+          HF_TOKEN: ${{ secrets.HF_TOKEN }}
+        run: |
+          conv/bin/python -c "import os; from huggingface_hub import snapshot_download as s; s(os.environ['REPO'], local_dir='repo', allow_patterns=['weights/*', 'work/eval_real.json', 'work/train.log'])"
+          mv repo/weights merged; mv repo/work/eval_real.json repo/work/train.log .
+      - name: Convert and test
+        run: |
+          sh convert.sh > convert.log 2>&1 || { tail -40 convert.log; exit 1; }
+          grep -vE "MISS|^ERROR|Export|Convert|Decompos" convert.log | tail -30 | tee -a "$GITHUB_STEP_SUMMARY"
+          grep MISS convert.log | cut -c1-260
+      - name: Upload the file
+        env:
+          HF_TOKEN: ${{ secrets.HF_TOKEN }}
+        run: |
+          conv/bin/python - <<'PY'
+          import os
+          from huggingface_hub import HfApi
+          c = HfApi().upload_file(repo_id=os.environ["REPO"], path_or_fileobj="tokito.litertlm", path_in_repo="tokito.litertlm", commit_message="Phone version")
+          print("commit", c.oid, "bytes", os.path.getsize("tokito.litertlm"))
+          PY
