@@ -62,7 +62,6 @@ import com.teamtokito.tokito.automation.AppLauncher
 import com.teamtokito.tokito.automation.AssistantIntentDispatcher
 import com.teamtokito.tokito.automation.ReminderScheduler
 import com.teamtokito.tokito.db.entities.Memory
-import com.teamtokito.tokito.services.TtsEngine
 import com.teamtokito.tokito.ui.TokitoTabBar
 import com.teamtokito.tokito.ui.Tab
 import com.teamtokito.tokito.ui.TabBarHeight
@@ -140,7 +139,6 @@ object Routes {
 
 // FragmentActivity (a ComponentActivity) because BiometricPrompt needs one for the app lock.
 class MainActivity : FragmentActivity() {
-    private var ttsEngine: TtsEngine? = null
     private var widgetActionState by mutableStateOf<String?>(null)
     /** An emailed reset or verification link waiting for the sign-in screen. */
     private var authLinkState by mutableStateOf<android.net.Uri?>(null)
@@ -174,9 +172,6 @@ class MainActivity : FragmentActivity() {
             return
         }
 
-        val tts = TtsEngine(this)
-        ttsEngine = tts
-
         setContent {
             val themeController = rememberTokitoThemeController(this)
             val themeConfig = themeController.config
@@ -189,7 +184,7 @@ class MainActivity : FragmentActivity() {
 
                 val appLauncher = remember { AppLauncher(context) }
                 val actionExecutor = remember { ActionExecutor(context, app.database) }
-                val dispatcher = remember { AssistantIntentDispatcher(context, appLauncher, tts, actionExecutor) }
+                val dispatcher = remember { AssistantIntentDispatcher(context, appLauncher, actionExecutor) }
 
                 val db = app.database
 
@@ -390,8 +385,7 @@ class MainActivity : FragmentActivity() {
                                         onClearChatHistory = { scope.launch { app.clearChatHistorySync() } },
                                         onDeleteThread = { tid -> scope.launch { db.chatHistoryDao().deleteThread(tid) } },
                                         onDeleteMessagesFrom = { tid, ts -> scope.launch { db.chatHistoryDao().deleteMessagesFrom(tid, ts) } },
-                                        onSaveMemory = { key, value -> libraryActions.onSaveMemory(null, key, value, "General") },
-                                        ttsEngine = tts
+                                        onSaveMemory = { key, value -> libraryActions.onSaveMemory(null, key, value, "General") }
                                     )
                                 }
                                 composable(Routes.LIBRARY) {
@@ -433,7 +427,6 @@ class MainActivity : FragmentActivity() {
                                             did = did
                                         ),
                                         clear = clearActions,
-                                        ttsEngine = tts,
                                         onOpenProfile = { navController.navigate(Routes.PROFILE) { launchSingleTop = true } },
                                         onOpenBackup = { navController.navigate(Routes.BACKUP) { launchSingleTop = true } },
                                         onOpenAppearance = { navController.navigate(Routes.APPEARANCE) { launchSingleTop = true } },
@@ -649,13 +642,6 @@ class MainActivity : FragmentActivity() {
         widgetActionState = intent.getStringExtra(TokitoWidgetProvider.EXTRA_WIDGET_ACTION)
         readAuthLink(intent)
     }
-
-    override fun onDestroy() {
-        super.onDestroy()
-        ttsEngine?.shutdown()
-    }
-
-
 }
 
 /**

@@ -89,7 +89,7 @@ class VoiceSession(
                 systemPrompt = "Spoken chat. Reply only in ${voice.lang.label}, 1-3 short plain sentences, no markdown, lists or emojis. " + base.systemPrompt
             )
             val answer = runCatching {
-                dispatcher.processChatTurn(query = text, history = history.toList(), events = events, memories = memories, settings = settings, shouldSpeak = false).message
+                dispatcher.processChatTurn(query = text, history = history.toList(), events = events, memories = memories, settings = settings).message
             }.getOrElse { T.s(R.string.vm_error) }
             history += ChatHistoryEntity(role = "user", message = text)
             history += ChatHistoryEntity(role = "assistant", message = answer)

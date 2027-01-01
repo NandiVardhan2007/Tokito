@@ -18,7 +18,7 @@ class Speaker(private val context: Context) {
         // Android connects to its speech service in the background; speaking before that is silently dropped.
         repeat(40) { if (!engine.isReady) delay(50) }
         suspendCancellableCoroutine<Unit> { cont ->
-            engine.speak(text, onDone = { if (cont.isActive) cont.resume(Unit) })
+            engine.speak(text, voice.lang, gender, onDone = { if (cont.isActive) cont.resume(Unit) })
             cont.invokeOnCancellation { engine.stop() }
         }
     }

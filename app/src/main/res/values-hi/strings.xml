@@ -343,7 +343,6 @@
     <string name="st_gmail">इसी फ़ोन पर Gmail</string>
     <string name="st_speech">वाक् पहचान</string>
     <string name="st_speech_d">इसी फ़ोन पर सुनता है। जिस भाषा का ऑफ़लाइन पैक नहीं है, उसके लिए Android की स्पीच सेवा चलती है, जो इंटरनेट का उपयोग कर सकती है।</string>
-    <string name="st_voice">सहायक की आवाज़</string>
     <string name="st_data">डेटा और स्टोरेज</string>
     <string name="st_stored">इस फ़ोन पर संग्रहीत</string>
     <string name="st_tap_clear">मिटाने के लिए पंक्ति छुएँ</string>
@@ -369,10 +368,6 @@
     <string name="st_after5">5 मिनट बाद</string>
     <string name="st_after15">15 मिनट बाद</string>
     <string name="st_afterN">%1$d मिनट बाद</string>
-    <string name="st_voice_models">आवाज़ मॉडल</string>
-    <string name="c_default">डिफ़ॉल्ट</string>
-    <string name="st_preview">%1$s सुनें</string>
-    <string name="st_active_voice">चालू आवाज़</string>
     <string name="auth_welcome">स्वागत है</string>
     <string name="auth_sub_local">आपका सहायक इसी फ़ोन पर चलता है।</string>
     <string name="auth_sub_login">अपने डेटा का एन्क्रिप्टेड बैकअप लेने के लिए साइन इन करें।</string>
@@ -716,7 +711,6 @@
     <string name="st_version">संस्करण %1$s</string>
     <string name="st_applock_unavail">चालू करने के लिए डिवाइस सेटिंग में स्क्रीन लॉक सेट करें</string>
     <string name="st_speech_android">Android</string>
-    <string name="st_voice_system_d">Android स्पीच से Ask के उत्तर पढ़कर सुनाने के लिए</string>
     <string name="bk_auto_h">स्वचालित बैकअप</string>
     <string name="bk_sign_out">साइन आउट</string>
     <string name="pr_trained">मूल्यांकन: %1$s</string>

@@ -69,9 +69,6 @@ import com.teamtokito.tokito.backup.BackupManager
 import com.teamtokito.tokito.security.AppLock
 import com.teamtokito.tokito.security.BrowserRouter
 import com.teamtokito.tokito.security.findActivity
-import com.teamtokito.tokito.services.TtsEngine
-import com.teamtokito.tokito.services.VoiceManager
-import com.teamtokito.tokito.services.VoiceModel
 import com.teamtokito.tokito.ui.components.AppleSymbols
 import com.teamtokito.tokito.ui.components.Avatar
 import com.teamtokito.tokito.ui.components.EmptyState
@@ -119,7 +116,6 @@ fun SettingsScreen(
     profileName: String?,
     counts: StoredCounts,
     clear: ClearActions,
-    ttsEngine: TtsEngine? = null,
     onOpenProfile: () -> Unit,
     onOpenBackup: () -> Unit,
     onOpenAppearance: () -> Unit = {},
@@ -141,9 +137,7 @@ fun SettingsScreen(
     var appLock by remember { mutableStateOf(AppLock.isEnabled(context)) }
     var lockAfter by remember { mutableStateOf(AppLock.lockAfterMs(context)) }
     var lockMenuExpanded by remember { mutableStateOf(false) }
-    var showVoiceSheet by remember { mutableStateOf(false) }
     var showVoiceModeSheet by remember { mutableStateOf(false) }
-    var activeVoice by remember { mutableStateOf(VoiceManager.getActiveVoice(context)) }
 
     // Permission state is re-read whenever the screen resumes (e.g. back from system Settings).
     var refresh by remember { mutableIntStateOf(0) }
@@ -336,18 +330,7 @@ fun SettingsScreen(
                         onClick = { showLanguageDialog = true }
                     )
                 }
-                entry("tts", "voice", "speaker", "tts", "read aloud", T.s(R.string.st_voice)) {
-                    InsetRow(
-                        title = T.s(R.string.st_voice),
-                        subtitle = activeVoice.persona,
-                        icon = AppleSymbols.Speaker,
-                        iconTint = colors.success,
-                        value = activeVoice.name,
-                        chevron = true,
-                        onClick = { showVoiceSheet = true }
-                    )
-                }
-                entry("voicemode", "voice", "voices", "male", "female", "speak", "आवाज़", "స్వరం", T.s(R.string.vm_voices_h)) {
+                entry("voicemode", "voice", "speaker", "tts", "read aloud", "voices", "male", "female", "speak", "आवाज़", "స్వరం", T.s(R.string.vm_voices_h)) {
                     InsetRow(
                         title = T.s(R.string.vm_voices_h),
                         icon = AppleSymbols.Mic,
@@ -852,19 +835,6 @@ fun SettingsScreen(
             dismissButton = { LinkButton(text = T.s(R.string.c_cancel), onClick = { confirm = null }) }
         )
     }
-
-    if (showVoiceSheet) {
-        VoiceSelectionSheet(
-            activeVoice = activeVoice,
-            ttsEngine = ttsEngine,
-            onDismiss = { showVoiceSheet = false },
-            onSelectVoice = { voice ->
-                VoiceManager.setActiveVoice(context, voice.id)
-                ttsEngine?.applyVoice(voice)
-                activeVoice = voice
-            }
-        )
-    }
 }
 
 @Composable
@@ -926,174 +896,6 @@ private fun AppleUpDownChevrons(tint: Color) {
         }
         drawPath(up, tint, style = stroke)
         drawPath(down, tint, style = stroke)
-    }
-}
-
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
-@Composable
-private fun VoiceSelectionSheet(
-    activeVoice: VoiceModel,
-    ttsEngine: TtsEngine?,
-    onDismiss: () -> Unit,
-    onSelectVoice: (VoiceModel) -> Unit
-) {
-    val colors = Tokito.colors
-    val haptics = rememberHaptics()
-    val voices = remember { VoiceManager.voices }
-    var previewingVoiceId by remember { mutableStateOf<String?>(null) }
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-
-    ModalBottomSheet(
-        onDismissRequest = {
-            ttsEngine?.stop()
-            onDismiss()
-        },
-        sheetState = sheetState,
-        containerColor = colors.surface,
-        dragHandle = {
-            Box(
-                modifier = Modifier
-                    .padding(top = 10.dp, bottom = 6.dp)
-                    .size(width = 36.dp, height = 4.dp)
-                    .background(colors.fill, RoundedCornerShape(2.dp))
-            )
-        }
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .navigationBarsPadding()
-                .padding(horizontal = Space.gutter)
-                .padding(bottom = Space.l)
-        ) {
-            Text(
-                T.s(R.string.st_voice_models),
-                style = MaterialTheme.typography.titleLarge,
-                color = colors.textHigh
-            )
-            Spacer(Modifier.height(Space.xs))
-            Text(
-                T.s(R.string.st_voice_system_d),
-                style = MaterialTheme.typography.bodyMedium,
-                color = colors.textMid
-            )
-            Spacer(Modifier.height(Space.m))
-
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .weight(1f, fill = false)
-                    .animateContentSize()
-                    .verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                voices.forEach { voice ->
-                    val isSelected = voice.id == activeVoice.id
-                    val isPreviewing = previewingVoiceId == voice.id && ttsEngine?.isSpeaking == true
-
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(Space.fieldRadius))
-                            .background(if (isSelected) colors.accentWash else colors.card)
-                            .border(
-                                width = if (isSelected) 1.dp else 0.75.dp,
-                                color = if (isSelected) colors.accent else colors.cardBorder,
-                                shape = RoundedCornerShape(Space.fieldRadius)
-                            )
-                            .clickable {
-                                haptics.confirm()
-                                onSelectVoice(voice)
-                                previewingVoiceId = voice.id
-                                ttsEngine?.previewVoice(voice) {
-                                    previewingVoiceId = null
-                                }
-                            }
-                            .padding(horizontal = Space.m, vertical = Space.s),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            FlowRow(
-                                verticalArrangement = Arrangement.spacedBy(4.dp),
-                                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                                itemVerticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Text(
-                                    voice.name,
-                                    style = MaterialTheme.typography.titleMedium,
-                                    color = colors.textHigh
-                                )
-                                Box(
-                                    modifier = Modifier
-                                        .clip(CircleShape)
-                                        .background(if (isSelected) colors.accentFill else colors.fill)
-                                        .padding(horizontal = 8.dp, vertical = 2.dp)
-                                ) {
-                                    Text(
-                                        voice.persona,
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = if (isSelected) colors.onAccent else colors.textMid
-                                    )
-                                }
-                                if (voice.isRecommended) {
-                                    Box(
-                                        modifier = Modifier
-                                            .clip(CircleShape)
-                                            .background(colors.accentTint)
-                                            .padding(horizontal = 8.dp, vertical = 2.dp)
-                                    ) {
-                                        Text(
-                                            T.s(R.string.c_default),
-                                            style = MaterialTheme.typography.labelSmall,
-                                            color = colors.accentText
-                                        )
-                                    }
-                                }
-                            }
-                            Spacer(Modifier.height(2.dp))
-                            Text(
-                                voice.description,
-                                style = MaterialTheme.typography.bodySmall,
-                                color = colors.textMid
-                            )
-                        }
-
-                        Spacer(Modifier.width(Space.s))
-
-                        IconButton(
-                            onClick = {
-                                if (isPreviewing) {
-                                    ttsEngine.stop()
-                                    previewingVoiceId = null
-                                } else {
-                                    previewingVoiceId = voice.id
-                                    haptics.tick()
-                                    ttsEngine?.previewVoice(voice) {
-                                        previewingVoiceId = null
-                                    }
-                                }
-                            }
-                        ) {
-                            Icon(
-                                imageVector = if (isPreviewing) AppleSymbols.Speaker else AppleSymbols.PlayFill,
-                                contentDescription = T.s(R.string.st_preview, voice.name),
-                                tint = if (isSelected) colors.accent else colors.textMid
-                            )
-                        }
-
-                        if (isSelected) {
-                            Icon(
-                                AppleSymbols.CheckCircle,
-                                contentDescription = T.s(R.string.st_active_voice),
-                                tint = colors.accent,
-                                modifier = Modifier.size(20.dp)
-                            )
-                        }
-                    }
-                }
-            }
-        }
     }
 }
 

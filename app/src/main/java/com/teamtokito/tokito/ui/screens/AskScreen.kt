@@ -67,6 +67,7 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -88,7 +89,6 @@ import com.teamtokito.tokito.documents.extractAttachmentFromUri
 import com.teamtokito.tokito.models.ModelCatalog
 import com.teamtokito.tokito.models.ModelItem
 import com.teamtokito.tokito.models.Pack
-import com.teamtokito.tokito.services.TtsEngine
 import androidx.compose.foundation.layout.heightIn
 import com.teamtokito.tokito.ui.components.AiTextLoading
 import com.teamtokito.tokito.ui.components.JumpPill
@@ -117,8 +117,10 @@ import com.teamtokito.tokito.ui.components.PastelCard
 import com.teamtokito.tokito.ui.components.appear
 import com.teamtokito.tokito.ui.theme.Pastel
 import com.teamtokito.tokito.ui.theme.Tokito
+import com.teamtokito.tokito.voice.Speaker
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import androidx.compose.runtime.getValue
@@ -167,8 +169,7 @@ fun AskScreen(
     onClearChatHistory: () -> Unit = {},
     onDeleteThread: (String) -> Unit = {},
     onDeleteMessagesFrom: (String, Long) -> Unit = { _, _ -> },
-    onSaveMemory: (key: String, value: String) -> Unit = { _, _ -> },
-    ttsEngine: TtsEngine? = null
+    onSaveMemory: (key: String, value: String) -> Unit = { _, _ -> }
 ) {
     val colors = Tokito.colors
     val context = LocalContext.current
@@ -217,6 +218,8 @@ fun AskScreen(
 
     var editingFromTimestamp by remember(activeThreadId) { mutableStateOf<Long?>(null) }
     var speakingTimestamp by remember { mutableStateOf<Long?>(null) }
+    val speaker = remember { Speaker(context) }
+    var reading by remember { mutableStateOf<Job?>(null) }
     var inlineStatus by remember { mutableStateOf<Pair<String, Boolean>?>(null) }
 
     var liveFrom by remember { mutableIntStateOf(Int.MAX_VALUE) }
@@ -277,7 +280,7 @@ fun AskScreen(
 
     DisposableEffect(Unit) {
         onDispose {
-            ttsEngine?.stop()
+            speaker.release()
         }
     }
 
@@ -376,7 +379,6 @@ fun AskScreen(
                     settings = chatSettings,
                     attachment = attachment,
                     forcedSummary = pinnedSummary,
-                    shouldSpeak = false,
                     onSaveMemory = { key, value -> onSaveMemory(key, value) },
                     onContextBuilt = { report -> measuredReport = report },
                     onStreamChunk = { partial ->
@@ -509,14 +511,16 @@ fun AskScreen(
             )
         },
         bottomBar = {
+            val hiddenEnough = with(LocalDensity.current) { Space.touch.roundToPx() } // less than a row of buttons is not worth a jump
             val away by remember(listState, activeThreadId) { androidx.compose.runtime.derivedStateOf {
                 val info = listState.layoutInfo
                 val last = info.visibleItemsInfo.lastOrNull()
-                last != null && (last.index < info.totalItemsCount - 1 || last.offset + lastTurnPx > info.viewportEndOffset - info.afterContentPadding + 1)
+                last != null && (last.index < info.totalItemsCount - 1 || last.offset + lastTurnPx > info.viewportEndOffset - info.afterContentPadding + hiddenEnough)
             } }
             Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.BottomCenter) {
                 Column(modifier = Modifier.widthIn(max = 760.dp).fillMaxWidth()) {
-                    Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                    // On the right, clear of the buttons under an answer.
+                    Box(Modifier.fillMaxWidth().padding(end = Space.gutter), contentAlignment = Alignment.CenterEnd) {
                         JumpPill(
                             show = away && displayMessages.isNotEmpty(),
                             streaming = thinking,
@@ -634,14 +638,15 @@ fun AskScreen(
                                 regenerateAssistantReply(msg)
                             }) else null,
                             isSpeaking = speakingTimestamp == msg.timestamp,
-                            onToggleSpeak = if (!msg.isStreaming && ttsEngine != null) ({
+                            onToggleSpeak = if (!msg.isStreaming) ({
                                 haptics.tick()
-                                if (speakingTimestamp == msg.timestamp) {
-                                    ttsEngine.stop()
-                                    speakingTimestamp = null
-                                } else {
-                                    speakingTimestamp = msg.timestamp
-                                    ttsEngine.speak(msg.text)
+                                val wasReading = speakingTimestamp == msg.timestamp
+                                reading?.cancel()
+                                speaker.stop()
+                                speakingTimestamp = if (wasReading) null else msg.timestamp
+                                if (!wasReading) reading = scope.launch {
+                                    speaker.speak(msg.text)
+                                    if (speakingTimestamp == msg.timestamp) speakingTimestamp = null
                                 }
                             }) else null
                         )

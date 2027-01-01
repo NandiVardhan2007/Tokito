@@ -14,14 +14,14 @@ enum class VoiceGender(val key: String) { Female("f"), Male("m") }
 data class NeuralVoice(val lang: VoiceLang, val gender: VoiceGender, val pack: Pack, val speaker: Int)
 
 object VoiceCatalog {
-    /** Chosen as the speakers a speech recognizer misheard least, in each language. */
+    /** The speakers a speech recognizer misheard least, in each language. In the Telugu pack 0 to 23 are women and 24 to 38 men. */
     val all = listOf(
         NeuralVoice(VoiceLang.EN, VoiceGender.Female, Pack.Voices, 0),
         NeuralVoice(VoiceLang.EN, VoiceGender.Male, Pack.Voices, 5),
         NeuralVoice(VoiceLang.HI, VoiceGender.Female, Pack.Voices, 0),
         NeuralVoice(VoiceLang.HI, VoiceGender.Male, Pack.Voices, 5),
         NeuralVoice(VoiceLang.TE, VoiceGender.Female, Pack.Telugu, 11),
-        NeuralVoice(VoiceLang.TE, VoiceGender.Male, Pack.Telugu, 8)
+        NeuralVoice(VoiceLang.TE, VoiceGender.Male, Pack.Telugu, 37)
     )
 
     fun find(lang: VoiceLang, gender: VoiceGender): NeuralVoice = all.first { it.lang == lang && it.gender == gender }

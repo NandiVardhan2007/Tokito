@@ -61,4 +61,10 @@ class VoiceCatalogTest {
         assertTrue(spiky.maxOf { kotlin.math.abs(it) } <= 0.951f)
         assertEquals(0f, FloatArray(100).also(NeuralTts::evenLoudness).max(), 0f)
     }
+
+    /** The Telugu pack names its speakers tef_... (0 to 23, women) and tem_... (24 to 38, men). */
+    @Test fun teluguManAndWomanAreWhatTheySay() {
+        assertTrue(VoiceCatalog.find(VoiceLang.TE, VoiceGender.Female).speaker in 0..23)
+        assertTrue(VoiceCatalog.find(VoiceLang.TE, VoiceGender.Male).speaker in 24..38)
+    }
 }

@@ -343,7 +343,6 @@
     <string name="st_gmail">ఈ ఫోన్‌లో Gmail</string>
     <string name="st_speech">స్పీచ్ గుర్తింపు</string>
     <string name="st_speech_d">ఈ ఫోన్‌లోనే వింటుంది. ఆఫ్‌లైన్ ప్యాక్ లేని భాషకు Android స్పీచ్ సేవను వాడుతుంది, అది ఇంటర్నెట్ వాడవచ్చు.</string>
-    <string name="st_voice">సహాయకుడి స్వరం</string>
     <string name="st_data">డేటా &amp; నిల్వ</string>
     <string name="st_stored">ఈ ఫోన్‌లో నిల్వ చేసినవి</string>
     <string name="st_tap_clear">తొలగించడానికి వరుసను నొక్కండి</string>
@@ -369,10 +368,6 @@
     <string name="st_after5">5 నిమిషాల తర్వాత</string>
     <string name="st_after15">15 నిమిషాల తర్వాత</string>
     <string name="st_afterN">%1$d నిమిషాల తర్వాత</string>
-    <string name="st_voice_models">వాయిస్ మోడల్స్</string>
-    <string name="c_default">డిఫాల్ట్</string>
-    <string name="st_preview">%1$s ను వినండి</string>
-    <string name="st_active_voice">ప్రస్తుత స్వరం</string>
     <string name="auth_welcome">స్వాగతం</string>
     <string name="auth_sub_local">మీ సహాయకుడు ఈ ఫోన్‌లోనే నడుస్తుంది.</string>
     <string name="auth_sub_login">మీ డేటాను ఎన్‌క్రిప్ట్ చేసి బ్యాకప్ చేయడానికి సైన్ ఇన్ చేయండి.</string>
@@ -716,7 +711,6 @@
     <string name="st_version">వెర్షన్ %1$s</string>
     <string name="st_applock_unavail">ఆన్ చేయడానికి పరికర సెట్టింగ్‌లలో స్క్రీన్ లాక్ సెట్ చేయండి</string>
     <string name="st_speech_android">Android</string>
-    <string name="st_voice_system_d">Android స్పీచ్ ద్వారా Ask సమాధానాలను చదివి వినిపించడానికి</string>
     <string name="bk_auto_h">ఆటోమేటిక్ బ్యాకప్‌లు</string>
     <string name="bk_sign_out">సైన్ అవుట్</string>
     <string name="pr_trained">మూల్యాంకనం: %1$s</string>

@@ -6,10 +6,9 @@ import android.os.Looper
 import android.speech.tts.TextToSpeech
 import android.speech.tts.UtteranceProgressListener
 import android.util.Log
-import androidx.compose.runtime.mutableStateOf
+import com.teamtokito.tokito.voice.VoiceGender
+import com.teamtokito.tokito.voice.VoiceLang
 import java.util.Locale
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.setValue
 
 class TtsEngine(private val context: Context) : TextToSpeech.OnInitListener {
     private val tag = "TokitoTTS"
@@ -18,21 +17,9 @@ class TtsEngine(private val context: Context) : TextToSpeech.OnInitListener {
     var isReady = false
         private set
 
-    var currentVoice by mutableStateOf(VoiceManager.getActiveVoice(context))
-        private set
-
-    /**
-     * Compose-observable so screens (mute button, voice overlay) recompose when speech
-     * starts/ends. Written from the TTS binder thread; snapshot state handles that safely.
-     */
-    var isSpeaking by mutableStateOf(false)
-        private set
-
-    /** Per-call completion callback (passed to [speak]). */
+    /** Called once when the current speech ends, is stopped or is replaced. */
+    @Volatile
     private var onSpeechDoneCallback: (() -> Unit)? = null
-
-    /** Global listener invoked on the main thread whenever any utterance finishes or is stopped. */
-    var onSpeechFinished: (() -> Unit)? = null
 
     private val mainHandler = Handler(Looper.getMainLooper())
 
@@ -53,9 +40,7 @@ class TtsEngine(private val context: Context) : TextToSpeech.OnInitListener {
             }
 
             tts?.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
-                override fun onStart(utteranceId: String?) {
-                    if (utteranceId == currentUtteranceId) isSpeaking = true
-                }
+                override fun onStart(utteranceId: String?) = Unit
 
                 override fun onDone(utteranceId: String?) {
                     if (utteranceId == currentUtteranceId) finished()
@@ -76,75 +61,44 @@ class TtsEngine(private val context: Context) : TextToSpeech.OnInitListener {
             })
 
             isReady = true
-            applyVoice(VoiceManager.getActiveVoice(context))
-            Log.d(tag, "TTS Engine ready with voice ${currentVoice.name}.")
+            Log.d(tag, "TTS Engine ready")
         } else {
             Log.e(tag, "Initialization of TTS failed!")
         }
     }
 
     /**
-     * Applies a selected voice persona model: acoustics, pitch, speech rate, and system voice matching.
+     * The phone's voice for [lang]. Android does not say whether a voice is a man or a woman, and the usual Indian ones are
+     * women, so a man is the same voice set lower.
+     * shortcut: a lowered voice sounds less natural, gone once the person downloads Tokito's own voices.
      */
-    fun applyVoice(voice: VoiceModel) {
-        currentVoice = voice
+    private fun applyVoice(lang: VoiceLang, gender: VoiceGender) {
         val t = tts ?: return
         try {
-            var locale = com.teamtokito.tokito.ui.AppLanguage.ttsLocale(context) ?: voice.locale
-            var langResult = t.setLanguage(locale)
-            if (langResult == TextToSpeech.LANG_MISSING_DATA || langResult == TextToSpeech.LANG_NOT_SUPPORTED) {
-                // No Telugu or Hindi voice installed: fall back to the persona's own language.
-                locale = voice.locale
-                langResult = t.setLanguage(locale)
-                if (langResult == TextToSpeech.LANG_MISSING_DATA || langResult == TextToSpeech.LANG_NOT_SUPPORTED) t.setLanguage(Locale.US)
-            }
-            // Best effort matching native Android engine voices
-            val available = runCatching { t.voices }.getOrNull()
-            if (!available.isNullOrEmpty()) {
-                val match = available.find { sysVoice ->
-                    !sysVoice.isNetworkConnectionRequired &&
-                        sysVoice.locale.language == locale.language &&
-                        voice.preferredKeywords.any { kw -> sysVoice.name.contains(kw, ignoreCase = true) }
-                } ?: available.find { it.locale.language == locale.language }
-                if (match != null) {
-                    t.voice = match
-                }
-            }
-            // Always set pitch and speech rate after voice selection, as setVoice resets them
-            t.setPitch(voice.pitch)
-            t.setSpeechRate(voice.speed)
-            Log.d(tag, "Applied voice ${voice.name} (pitch=${voice.pitch}, speed=${voice.speed})")
+            val locale = Locale.forLanguageTag(lang.speechTag)
+            val result = t.setLanguage(locale)
+            if (result == TextToSpeech.LANG_MISSING_DATA || result == TextToSpeech.LANG_NOT_SUPPORTED) t.setLanguage(Locale.US)
+            else t.voices?.firstOrNull { it.locale.language == locale.language && it.locale.country == locale.country && !it.isNetworkConnectionRequired }?.let { t.voice = it }
+            // After the voice: choosing one resets these.
+            t.setPitch(if (gender == VoiceGender.Male) 0.68f else 1f)
+            t.setSpeechRate(1f)
         } catch (e: Exception) {
-            Log.w(tag, "Failed to apply voice ${voice.name}: ${e.message}")
+            Log.w(tag, "Could not set the phone's ${lang.code} voice: ${e.message}")
         }
-    }
-
-    /**
-     * Speaks the sample phrase for the chosen voice model so the user can preview it in real time.
-     */
-    fun previewVoice(voice: VoiceModel, onDone: (() -> Unit)? = null) {
-        stop()
-        applyVoice(voice)
-        speak(voice.sampleText, voiceOverride = voice, onDone = onDone)
     }
 
     private fun finished() {
-        isSpeaking = false
-        mainHandler.post {
-            val cb = onSpeechDoneCallback
-            onSpeechDoneCallback = null
-            cb?.invoke()
-            onSpeechFinished?.invoke()
-        }
+        val done = onSpeechDoneCallback ?: return
+        onSpeechDoneCallback = null
+        mainHandler.post(done)
     }
 
-    fun speak(text: String, voiceOverride: VoiceModel? = null, onDone: (() -> Unit)? = null) {
+    fun speak(text: String, lang: VoiceLang, gender: VoiceGender, onDone: (() -> Unit)? = null) {
+        finished()
         onSpeechDoneCallback = onDone
         val t = tts
         if (isReady && t != null) {
-            val voiceToUse = voiceOverride ?: VoiceManager.getActiveVoice(context)
-            applyVoice(voiceToUse)
-            isSpeaking = true
+            applyVoice(lang, gender)
             val cleanText = text
                 .replace(Regex("[*#_`~•]"), "")
                 .replace(Regex("https?://\\S+"), "link")
@@ -161,31 +115,20 @@ class TtsEngine(private val context: Context) : TextToSpeech.OnInitListener {
             }
         } else {
             Log.e(tag, "TTS not ready yet")
-            isSpeaking = false
-            onSpeechDoneCallback = null
-            onDone?.invoke()
+            finished()
         }
     }
 
     fun stop() {
         currentUtteranceId = null
-        if (isReady && tts != null) {
-            tts?.stop()
-        }
-        if (isSpeaking) {
-            isSpeaking = false
-            mainHandler.post { onSpeechFinished?.invoke() }
-        }
-        onSpeechDoneCallback = null
+        tts?.stop()
+        finished()
     }
 
     fun shutdown() {
-        tts?.stop()
+        stop()
         tts?.shutdown()
         tts = null
         isReady = false
-        isSpeaking = false
-        onSpeechDoneCallback = null
-        onSpeechFinished = null
     }
 }

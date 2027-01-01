@@ -8,7 +8,6 @@ import com.teamtokito.tokito.db.entities.ChatHistoryEntity
 import com.teamtokito.tokito.db.entities.Memory
 import com.teamtokito.tokito.models.ModelCatalog
 import com.teamtokito.tokito.security.findActivity
-import com.teamtokito.tokito.services.TtsEngine
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.text.SimpleDateFormat
@@ -47,7 +46,6 @@ enum class ActionCategory {
 class AssistantIntentDispatcher(
     private val context: Context,
     private val appLauncher: AppLauncher,
-    private val ttsEngine: TtsEngine,
     private val actionExecutor: ActionExecutor? = null
 ) {
     private val tag = "TokitoDispatcher"
@@ -62,7 +60,6 @@ class AssistantIntentDispatcher(
         settings: ChatSettings = ChatPreferences.load(context),
         attachment: ChatAttachment? = null,
         forcedSummary: String? = null,
-        shouldSpeak: Boolean = false,
         onSaveMemory: (suspend (key: String, value: String) -> Unit)? = null,
         onContextBuilt: ((ContextWindowReport) -> Unit)? = null,
         onStreamChunk: ((String) -> Unit)? = null,
@@ -89,7 +86,6 @@ class AssistantIntentDispatcher(
             contextReport: ContextWindowReport? = null,
             wasStoppedEarly: Boolean = false
         ): AssistantResponse {
-            if (shouldSpeak) ttsEngine.speak(spoken)
             return AssistantResponse(
                 message = message,
                 spokenText = spoken,
@@ -116,7 +112,6 @@ class AssistantIntentDispatcher(
 
         // Questions about what is stored here are read from the phone, never written by the model.
         ToolRouter.direct(context, cleaned)?.let { resp ->
-            if (shouldSpeak) ttsEngine.speak(resp.spokenText)
             return@withContext resp
         }
 
@@ -171,14 +166,12 @@ class AssistantIntentDispatcher(
         PersonLookup.parseName(cleaned)?.let { who ->
             PersonLookup.lookup(context, who)?.let { resp ->
                 actionExecutor?.recordExternal(ActionId.QUERY_MEMORY, mapOf("person" to who), true, "Person lookup across local sources")
-                if (shouldSpeak) ttsEngine.speak(resp.spokenText)
                 return@withContext resp
             }
         }
 
         // Local Hermes-style Email Agent (Gmail via on-device API tokens — zero cloud AI).
         com.teamtokito.tokito.email.EmailAgentController.handleQuery(context, cleaned, actionExecutor)?.let { emailResp ->
-            if (shouldSpeak) ttsEngine.speak(emailResp.spokenText)
             return@withContext emailResp
         }
 
@@ -262,7 +255,6 @@ class AssistantIntentDispatcher(
         // Model-picked tools for phrasings the regex routes missed ("is there anything from John?").
         if (engine != null && hasInstalledLlm) {
             ToolRouter.route(context, engine, cleaned, actionExecutor)?.let { toolResp ->
-                if (shouldSpeak) ttsEngine.speak(toolResp.spokenText)
                 return@withContext toolResp
             }
         }

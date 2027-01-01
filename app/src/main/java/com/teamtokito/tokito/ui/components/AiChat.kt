@@ -189,9 +189,9 @@ fun ReplyActions(
             copied = false
         }
     }
-    // The icons sit in a touch-sized box; pull the row left so the glyphs line up with the reply text.
+    // Each icon is a 36 dp disc in a touch-sized box, so discs and pill stand 12 dp apart; pulled left so the first lines up with the text.
     Row(
-        modifier = modifier.offset(x = -((Space.touch - 18.dp) / 2)),
+        modifier = modifier.offset(x = -((Space.touch - 36.dp) / 2)),
         verticalAlignment = Alignment.CenterVertically
     ) {
         ActionIcon(if (copied) AppleSymbols.Checkmark else AppleSymbols.Copy, if (copied) T.s(R.string.ask_copied_s) else T.s(R.string.ai_copy),
@@ -220,7 +220,7 @@ private fun ListenPill(speaking: Boolean, onClick: () -> Unit) {
     )
     Row(
         modifier = Modifier
-            .padding(start = Space.xs)
+            .padding(start = 6.dp)
             .height(36.dp)
             .animateContentSize(Motion.standard())
             .pressScale(interaction, 0.94f)
@@ -248,8 +248,11 @@ private fun ActionIcon(icon: ImageVector, description: String, tint: androidx.co
         modifier = Modifier
             .size(Space.touch)
             .pressScale(interaction, 0.9f)
+            .clickable(interactionSource = interaction, indication = null, role = Role.Button, onClick = onClick)
+            .padding(6.dp)
             .clip(CircleShape)
-            .clickable(interactionSource = interaction, indication = null, role = Role.Button, onClick = onClick),
+            .background(Tokito.colors.surfaceRaised)
+            .border(0.5.dp, Tokito.colors.cardBorder, CircleShape),
         contentAlignment = Alignment.Center
     ) {
         AnimatedContent(

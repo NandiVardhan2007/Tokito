@@ -29,12 +29,6 @@ object AppLanguage {
         activity.recreate()
     }
 
-    /** The voice language: Telugu or Hindi when the app (or, on "system", the phone) uses them; null keeps the chosen voice's own. */
-    fun ttsLocale(context: Context): Locale? {
-        val code = current(context).let { if (it == "system") Locale.getDefault().language else it }
-        return when (code) { "hi" -> Locale("hi", "IN"); "te" -> Locale("te", "IN"); else -> null }
-    }
-
     @Volatile private var app: Context? = null
     @Volatile private var cached: Pair<String, Context>? = null
 

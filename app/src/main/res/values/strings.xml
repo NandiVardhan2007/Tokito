@@ -345,7 +345,6 @@
     <string name="st_gmail">Gmail on this phone</string>
     <string name="st_speech">Speech recognition</string>
     <string name="st_speech_d">Listens on this phone. For a language without an offline pack, Android\'s speech service is used, which may use the internet.</string>
-    <string name="st_voice">Assistant voice</string>
     <string name="st_data">Data &amp; storage</string>
     <string name="st_stored">Stored on this phone</string>
     <string name="st_tap_clear">Tap a row to clear</string>
@@ -371,10 +370,6 @@
     <string name="st_after5">After 5 minutes</string>
     <string name="st_after15">After 15 minutes</string>
     <string name="st_afterN">After %1$d minutes</string>
-    <string name="st_voice_models">Voice models</string>
-    <string name="c_default">Default</string>
-    <string name="st_preview">Preview %1$s</string>
-    <string name="st_active_voice">Active voice</string>
     <string name="auth_welcome">Welcome</string>
     <string name="auth_sub_local">Your assistant runs on this phone.</string>
     <string name="auth_sub_login">Sign in to back up your data, encrypted.</string>
@@ -718,7 +713,6 @@ Don\'t click links or reply. Open Tokito to see why.</string>
     <string name="st_version">Version %1$s</string>
     <string name="st_applock_unavail">Set a screen lock in device Settings to enable</string>
     <string name="st_speech_android">Android</string>
-    <string name="st_voice_system_d">Used when reading Ask replies aloud via Android speech</string>
     <string name="bk_auto_h">Automatic backups</string>
     <string name="bk_sign_out">Sign out</string>
     <string name="pr_trained">Evaluated %1$s</string>
