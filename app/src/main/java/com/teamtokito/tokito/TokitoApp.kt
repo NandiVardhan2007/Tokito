@@ -40,7 +40,7 @@ class TokitoApp : Application() {
         model2VecEmbedder?.let { com.teamtokito.tokito.models.laya.LayaDecisionEngine(it) }
     }
 
-    private val appScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    internal val appScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val chatHistoryMutex = Mutex()
 
     suspend fun writeMessageSync(message: com.teamtokito.tokito.db.entities.ChatHistoryEntity): Long? =
@@ -112,6 +112,7 @@ class TokitoApp : Application() {
         com.teamtokito.tokito.models.ModelCatalog.invalidateCache()
         extractionEngine?.let {
             it.unloadModel()
+            ExtractionEngine.clearNativeCache(this) // a fresh download also gets a fresh chance after failed loads
             it.activeModelPath = com.teamtokito.tokito.models.ModelCatalog.getActiveModelPath(this)
             it.activeModelLabel = com.teamtokito.tokito.models.ModelCatalog.getModelById(com.teamtokito.tokito.models.ModelCatalog.getActiveModelId(this))?.name
         }

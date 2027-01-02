@@ -7,7 +7,6 @@ import com.teamtokito.tokito.db.CapturedEvent
 import com.teamtokito.tokito.db.entities.ChatHistoryEntity
 import com.teamtokito.tokito.db.entities.Memory
 import com.teamtokito.tokito.models.ModelCatalog
-import com.teamtokito.tokito.security.findActivity
 import com.teamtokito.tokito.R
 import com.teamtokito.tokito.ui.T
 import kotlinx.coroutines.Dispatchers
@@ -137,20 +136,6 @@ class AssistantIntentDispatcher(
                 success = ok,
                 label = "WhatsApp"
             )
-        }
-
-        // 6.9. Screen Unlock Automation
-        if (lower.contains("unlock screen") || lower.contains("unlock phone") || lower == "unlock") {
-            val act = context.findActivity()
-            if (act != null) {
-                KeyguardUnlocker.unlock(act)
-                return@withContext reply(
-                    message = "Dismissing screen keyguard.",
-                    type = ActionCategory.DEVICE_CONTROL,
-                    success = true,
-                    label = "Unlock Screen"
-                )
-            }
         }
 
         if (lower.startsWith("open scanguard") || lower.startsWith("scan qr") || lower == "scanguard") {
@@ -452,7 +437,12 @@ class AssistantIntentDispatcher(
             userConfirmed = true // the spoken/typed command is the confirmation
         )
         val whenText = SimpleDateFormat("h:mm a, EEE d MMM", Locale.getDefault()).format(Date(parsed.triggerTime))
-        val msg = if (result.success) "Reminder set for $whenText: ${parsed.title}" else "Couldn't set the reminder: ${result.message}"
+        val warning = when {
+            !androidx.core.app.NotificationManagerCompat.from(context).areNotificationsEnabled() -> " Notifications are off for Tokito, so turn them on in Android's settings or you will not see it."
+            !ReminderScheduler.canBeExact(context) -> " It may ring late. For the exact minute, allow \"Alarms & reminders\" for Tokito in Android's settings."
+            else -> ""
+        }
+        val msg = if (result.success) "Reminder set for $whenText: ${parsed.title}.$warning" else "Couldn't set the reminder: ${result.message}"
         return reply(msg, msg, ActionCategory.TASK_SCHEDULE, result.success, "Reminder")
     }
 

@@ -183,11 +183,14 @@ private fun ScanGuardScreen(onClose: () -> Unit) {
     }
 
     var pairingBusy by remember { mutableStateOf(false) }
+    var refusedCode by remember { mutableStateOf<String?>(null) }
+    var lookAgain by remember { mutableStateOf(0) }
 
     fun handlePayload(raw: String) {
         if (outcome !is ScanOutcome.Scanning) return
         statusBanner = null
         if (com.teamtokito.tokito.sync.Pairing.looksLikePairing(raw)) {
+            if (raw == refusedCode) { lookAgain++; return } // still in view: wait for a fresh one
             if (pairingBusy) return // the camera sees the same QR many times a second; the one-time secret can only be spent once
             if (!com.teamtokito.tokito.security.Rbac.require(context, com.teamtokito.tokito.security.Permission.ManageSync)) { statusBanner = context.getString(R.string.rl_forbidden); return }
             pairingBusy = true
@@ -199,7 +202,7 @@ private fun ScanGuardScreen(onClose: () -> Unit) {
                         statusBanner = context.getString(R.string.ds_paired_fp, com.teamtokito.tokito.sync.ThreatSync.pairedWith(context) ?: "", fp)
                         com.teamtokito.tokito.sync.ThreatSync.sync(context)
                     }
-                    .onFailure { haptics.reject(); statusBanner = it.message ?: context.getString(R.string.ds_bad_code) }
+                    .onFailure { haptics.reject(); statusBanner = it.message ?: context.getString(R.string.ds_bad_code); refusedCode = raw; lookAgain++ }
                 pairingBusy = false
             }
             return
@@ -316,6 +319,7 @@ private fun ScanGuardScreen(onClose: () -> Unit) {
                     if (hasCameraPermission) {
                         QrCameraViewport(
                             torchEnabled = torchEnabled,
+                            lookAgain = lookAgain,
                             onQrDetected = { raw -> handlePayload(raw) }
                         )
                     } else {
@@ -448,6 +452,8 @@ private fun ScanGuardScreen(onClose: () -> Unit) {
 @Composable
 private fun QrCameraViewport(
     torchEnabled: Boolean,
+    /** Changes when the code just read was of no use and the camera should go on looking. */
+    lookAgain: Int,
     onQrDetected: (String) -> Unit
 ) {
     val context = LocalContext.current
@@ -457,6 +463,7 @@ private fun QrCameraViewport(
     var previewView by remember { mutableStateOf<PreviewView?>(null) }
     val analysisExecutor = remember { Executors.newSingleThreadExecutor() }
     val detectedGuard = remember { AtomicBoolean(false) }
+    LaunchedEffect(lookAgain) { kotlinx.coroutines.delay(500); detectedGuard.set(false) }
 
     DisposableEffect(Unit) {
         onDispose {

@@ -18,13 +18,15 @@ public class PostActivity extends Activity {
         final String text = getIntent().getStringExtra("text") == null ? "Hello" : getIntent().getStringExtra("text");
         final int count = getIntent().getIntExtra("count", 1);
         final long delay = getIntent().getIntExtra("delay_ms", 1500);
+        // "msg" is a person writing; anything else is an app speaking for itself
+        final String category = getIntent().hasExtra("category") ? getIntent().getStringExtra("category") : Notification.CATEGORY_MESSAGE;
         final NotificationManager nm = getSystemService(NotificationManager.class);
         nm.createNotificationChannel(new NotificationChannel("probe", "probe", NotificationManager.IMPORTANCE_DEFAULT));
         new Thread(() -> {
             for (int i = 1; i <= count; i++) {
                 String body = text + " Ref " + i;
                 nm.notify(i, new Notification.Builder(this, "probe").setSmallIcon(android.R.drawable.ic_dialog_info)
-                        .setCategory(Notification.CATEGORY_MESSAGE).setContentTitle(title + " " + i).setContentText(body)
+                        .setCategory(category).setContentTitle(title + " " + i).setContentText(body)
                         .setStyle(new Notification.BigTextStyle().bigText(body)).build());
                 try { Thread.sleep(delay); } catch (InterruptedException e) { break; }
             }

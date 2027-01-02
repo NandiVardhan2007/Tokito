@@ -21,6 +21,9 @@ interface ReminderDao {
     @Query("SELECT reminders.taskId, reminders.triggerTime AS time, tasks.title FROM reminders JOIN tasks ON tasks.id = reminders.taskId WHERE triggerTime >= :from AND triggerTime < :until ORDER BY triggerTime")
     fun observeBetween(from: Long, until: Long): Flow<List<ReminderTime>>
 
+    @Query("SELECT reminders.* FROM reminders JOIN tasks ON tasks.id = reminders.taskId WHERE tasks.sourceType = 'email' AND tasks.title = :title ORDER BY tasks.id DESC LIMIT 1")
+    suspend fun forEmailTask(title: String): Reminder?
+
     @Query("DELETE FROM reminders WHERE taskId = :taskId")
     suspend fun deleteByTaskId(taskId: Int)
 

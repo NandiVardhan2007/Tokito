@@ -38,7 +38,7 @@ Tokito/
 2. **Security Screening**:
    - URLs in notifications are scanned locally by `LinkScanner`; dangerous links trigger `LinkGuardNotifier`.
    - `PromptInjectionGuard` stops text that gives orders to an AI.
-   - `PhishModel` scores the wording (`msg.bin`; what an app says by itself must score higher than what a person writes) and any link that looks clean to the rules (`url.tflite`). `trace/` then links scams that share a number, site or UPI ID.
+   - `PhishModel` scores the wording (`msg.bin`; what a company, an app or a saved contact sends must score higher than a stranger's message) and any link that looks clean to the rules (`url.bin`). `trace/` then links scams that share a number, site or UPI ID.
 3. **Filtering & Extraction**:
    - `NotificationFilter` gates non-actionable messages before inference.
    - `LayaDecisionEngine` answers category, urgency and threat questions from example messages (compared by Model2Vec meaning) plus exact word cues, with conformal prediction sets. `LayaAccuracyTest` measures it on labelled messages.

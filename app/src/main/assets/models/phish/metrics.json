@@ -1,89 +1,73 @@
 {
   "trained": "2026-12-19",
   "url": {
-    "accuracy": 0.9838565218341089,
-    "precision": 0.8531989482909729,
-    "recall": 0.8281582305401957,
-    "f1": 0.8404921217353767,
-    "false_positive_rate": 0.007714272555611845,
-    "threshold": 0.9120000004768372,
-    "test_size": 45777,
-    "train_size": 590827,
-    "positives": 306118,
-    "negatives": 436556,
-    "accuracy_by_source": {
-      "phishing-new": 0.8281582305401957,
-      "crawl": 0.9895061214291663,
-      "home": 0.9957242942509787
+    "accuracy": 0.9875821515046697,
+    "precision": 0.8814192343604108,
+    "recall": 0.8027210884353742,
+    "f1": 0.8402314196706719,
+    "false_positive_rate": 0.0045792168457489,
+    "test_size": 57820,
+    "scams": 2352,
+    "threshold": 0.919,
+    "flagged": {
+      "new_phishing": 0.8027210884353742,
+      "free_hosted_phishing": 0.7059297021733297,
+      "pages": 0.006983124116717932,
+      "home_pages": 0.0023169601482854493,
+      "indian_pages": 0.001342732460557234,
+      "free_hosted_pages": 0.004158237806248595,
+      "short_links": 0.0,
+      "links_in_sms": 0.09743589743589744
     },
-    "trained": "2027-01-01",
-    "model_kb": 4940.6
+    "train_size": 878831,
+    "positives": 306118,
+    "negatives": 572713,
+    "model_kb": 1024.0,
+    "trained": "2027-01-02"
   },
   "message": {
-    "accuracy": 0.9651258770119686,
-    "precision": 0.9792746113989638,
-    "recall": 0.7482185273159145,
-    "f1": 0.8482944344703771,
-    "false_positive_rate": 0.002372760707082691,
-    "test_size": 9692,
-    "scams": 1263,
+    "accuracy": 0.8536652454958052,
+    "precision": 0.9940888939411163,
+    "recall": 0.7358014303744216,
+    "f1": 0.8456628952712504,
+    "false_positive_rate": 0.005237711522965351,
+    "test_size": 21813,
+    "scams": 11885,
     "by_source": {
-      "real_world": {
-        "accuracy": 0.9591422408323816,
-        "precision": 0.9884088514225501,
-        "recall": 0.7510008006405124,
-        "f1": 0.8535031847133759,
-        "false_positive_rate": 0.0016586248492159229,
-        "test_size": 7881,
-        "scams": 1249
-      },
       "real_india": {
-        "accuracy": 0.9911651021535064,
-        "precision": 0.4375,
-        "recall": 0.5,
-        "f1": 0.4666666666666667,
-        "false_positive_rate": 0.005008347245409015,
-        "test_size": 1811,
-        "scams": 14
+        "accuracy": 0.9016932434653954,
+        "precision": 0.9874439461883409,
+        "recall": 0.7943722943722944,
+        "f1": 0.8804478208716514,
+        "false_positive_rate": 0.008456659619450317,
+        "test_size": 6083,
+        "scams": 2772,
+        "recall_each_wording_once": 0.675304373994952,
+        "recall_on_its_own_training": 0.8780663780663781
       },
-      "written_india": {
-        "accuracy": 0.9072222222222222,
-        "precision": 0.9848733369783125,
-        "recall": 0.6622549019607843,
-        "f1": 0.7919689309005643,
-        "false_positive_rate": 0.0036987522281639925,
-        "test_size": 765,
-        "scams": 204
-      },
-      "unseen_author": {
-        "accuracy": 0.8851634534786254,
-        "precision": 0.9309701492537313,
-        "recall": 0.8330550918196995,
-        "f1": 0.879295154185022,
-        "false_positive_rate": 0.06228956228956229,
-        "test_size": 1193,
-        "scams": 599
+      "real_world": {
+        "accuracy": 0.835092180546726,
+        "precision": 0.996345363179534,
+        "recall": 0.7179852957313728,
+        "f1": 0.8345663265306122,
+        "false_positive_rate": 0.003627021308750189,
+        "test_size": 15730,
+        "scams": 9113
       }
     },
-    "accuracy_by_source": {
-      "real_world": 0.9591422408323816,
-      "real_india": 0.9911651021535064,
-      "written_india": 0.9072222222222222,
-      "unseen_author": 0.8851634534786254
-    },
-    "threshold": 0.75,
-    "threshold_app": 0.9,
-    "train_size": 35993,
-    "positives": 11234,
-    "negatives": 24759,
+    "threshold": 0.8,
+    "threshold_known": 0.97,
+    "train_size": 21813,
+    "positives": 11885,
+    "negatives": 9928,
     "model_kb": 256.0,
     "trained": "2027-01-02",
-    "evaluation": "5-fold cross-validation, similar wordings held out together, near-copies removed; headline figures are on real messages only; unseen_author: a set whose author was left out of training"
+    "evaluation": "5-fold cross-validation on real messages; messages that share most of their words are held out together; company messages at the higher limit, as in the app"
   },
   "sources": {
-    "url_positive": "Phishing.Database ACTIVE links",
-    "url_negative": "Common Crawl pages, and home pages of Tranco top sites",
-    "message": "Real: UCI SMS Spam Collection, Zenodo 25485809 (SMS gateways, ExAIS), India Spam SMS. Written: by our team (English, Hinglish, Hindi, Telugu, app alerts), Indian Scam SMS synthetic audited (Ridham115, CC BY 4.0), Indian Multilingual Scam & Ham SMS (anmolshrivastav, MIT)",
+    "url_positive": "Phishing.Database links",
+    "url_negative": "Common Crawl pages (also on free hosting, in India and behind short links), home pages of Tranco top sites, links in honest Indian SMS",
+    "message": "Real messages only: UCI SMS Spam Collection, Zenodo 25485809 (SMS gateways, ExAIS), India Spam SMS, Fishing for Smishing (IMC 2025, CC BY 4.0), SMS dataset sample 10k (MIT, without its synthetic rows)",
     "split": "Held out by group: whole hosts for URLs, whole message templates for the Indian messages."
   }
 }

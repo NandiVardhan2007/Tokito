@@ -77,7 +77,7 @@ object AppLock {
     }
 
     fun onAppBackgrounded() {
-        if (!externalTask && appUnlocked) {
+        if (appUnlocked) {
             backgroundAt = System.currentTimeMillis()
         }
     }
@@ -92,8 +92,7 @@ object AppLock {
             appUnlocked = false
             return true
         }
-        val away = backgroundAt > 0 && System.currentTimeMillis() - backgroundAt > lockAfterMs(context)
-        if (away) {
+        if (away(context)) {
             appUnlocked = false
             return true
         }
@@ -105,10 +104,10 @@ object AppLock {
     fun appNeedsUnlock(context: Context): Boolean {
         if (!isEnabled(context)) return false
         if (!isAvailable(context) || !appUnlocked) return true
-        val away = backgroundAt > 0 && System.currentTimeMillis() - backgroundAt > lockAfterMs(context)
-        if (away) appUnlocked = false
-        return away
+        return away(context).also { if (it) appUnlocked = false }
     }
+
+    private fun away(context: Context) = !externalTask && backgroundAt > 0 && System.currentTimeMillis() - backgroundAt > lockAfterMs(context)
 
     fun sensitiveUnlocked(): Boolean = System.currentTimeMillis() - unlockedAt < SENSITIVE_WINDOW_MS
 
@@ -166,7 +165,16 @@ fun Context.findActivity(): Activity? {
 fun SecureScreen() {
     val activity = LocalContext.current.findActivity()
     DisposableEffect(activity) {
-        activity?.window?.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
-        onDispose { activity?.window?.clearFlags(WindowManager.LayoutParams.FLAG_SECURE) }
+        // Counted: while one secure screen slides over another both are shown, and the one that leaves must not unprotect the other.
+        if (activity != null) { secureScreens[activity] = (secureScreens[activity] ?: 0) + 1; activity.window.addFlags(WindowManager.LayoutParams.FLAG_SECURE) }
+        onDispose {
+            if (activity != null) {
+                val left = (secureScreens[activity] ?: 1) - 1
+                secureScreens[activity] = left
+                if (left == 0) activity.window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
+            }
+        }
     }
 }
+
+private val secureScreens = java.util.WeakHashMap<Activity, Int>()

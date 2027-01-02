@@ -1,63 +1,47 @@
-"""Trains the link model on a GPU from links.tsv.gz, which link_data.py writes. Made for Google Colab: upload links.tsv.gz,
-features.py and this file, choose a T4 GPU, run `!python train_url.py`, and give the two results to use_url_model.py.
+"""Trains the link model from data/links.tsv.gz, which link_data.py writes; about a minute on any computer. Each address counts by its hashed
+pieces (features.url_tokens). Measured once on sites it never saw, then trained on everything for the app.
 
-It reads an address letter by letter (convolutions) next to the hashed pieces of features.py. Variants are compared on
-the validation sites only; the chosen one is then measured once on the test sites and written as url.tflite + result.json.
+  python train_url.py            check only
+  python train_url.py --write    also update the app's model, metrics.json and phish_golden.json
 """
-import gzip, json, os, time
-import numpy as np, tensorflow as tf
+import gzip, json, sys, time
+from multiprocessing import Pool
+import numpy as np
+from scipy.sparse import vstack
+from sklearn.linear_model import SGDClassifier
 import features as F
+from hashed import matrix, pack, predict, scores
 
-L = tf.keras.layers; TARGET_FPR, t0 = 0.01, time.time()
-print("GPU:", tf.config.list_physical_devices("GPU"), flush=True); tf.keras.utils.set_random_seed(42)
-rows = [l.rstrip("\n").split("\t") for l in gzip.open("links.tsv.gz", "rt", encoding="utf-8")]
-texts = [r[0] for r in rows]; y = np.array([r[1] == "1" for r in rows], np.float32); src = np.array([r[2] for r in rows]); fold = np.array([float(r[3]) for r in rows])
-memo = {}
-def pieces(u):
-    out = np.zeros(F.URL_LEN, np.int32)
-    for k, g in enumerate(F.url_tokens(u)[:F.URL_LEN]):
-        i = memo.get(g)
-        if i is None: i = memo[g] = F.fnv1a(g.encode("utf-8")) % F.URL_BUCKETS + 1
-        out[k] = i
-    return out
-P = np.stack([pieces(u) for u in texts]); C = np.array([F.url_chars(u) for u in texts], np.int32)
-tr, va, te = np.flatnonzero(fold < .8), np.flatnonzero((fold >= .8) & (fold < .9)), np.flatnonzero((fold >= .9) & (src != "phishing-old"))
-print(len(tr), len(va), len(te), "prepared %.0fs" % (time.time() - t0), flush=True)
+ASSETS, GOLDEN, SEED = "../app/src/main/assets/models/phish/", "../app/src/test/resources/phish_golden.json", 42
+FALSE_ALARMS = 0.005  # the share of honest pages on validation sites that may be doubted
 
-def masked_mean(x): e, ids = x; m = tf.cast(ids > 0, tf.float32)[..., None]; return tf.reduce_sum(e * m, 1) / tf.maximum(tf.reduce_sum(m, 1), 1.)
-def build(width, pieces_dim, drop):
-    chars, ids = tf.keras.Input((F.CHAR_LEN,), dtype="int32", name="chars"), tf.keras.Input((F.URL_LEN,), dtype="int32", name="pieces")
-    x = L.Embedding(F.CHARS, 32)(chars); x = L.SpatialDropout1D(0.1)(x)
-    x = L.Concatenate()([L.Conv1D(width, k, padding="same", activation="relu")(x) for k in (2, 3, 5, 7)]); x = L.BatchNormalization()(x); x = L.MaxPooling1D(2)(x)
-    for w in (width * 2, width * 2):
-        h = L.BatchNormalization()(L.Conv1D(w, 3, padding="same", activation="relu")(x)); x = L.MaxPooling1D(2)(L.Concatenate()([x, h]))
-    parts = [L.GlobalMaxPooling1D()(x), L.GlobalAveragePooling1D()(x)]
-    if pieces_dim: parts.append(L.Lambda(masked_mean)([L.Embedding(F.URL_BUCKETS + 1, pieces_dim)(ids), ids]))
-    h = L.Dropout(drop)(L.Concatenate()(parts)); h = L.Dropout(drop)(L.Dense(128, activation="relu")(h))
-    return tf.keras.Model([chars, ids], L.Dense(1, activation="sigmoid")(h))
-def feed(idx, train):
-    d = tf.data.Dataset.from_tensor_slices(idx.astype(np.int64)); d = d.shuffle(len(idx), seed=42) if train else d
-    get = lambda i: tf.numpy_function(lambda j: (C[j], P[j], y[j]), [i], (tf.int32, tf.int32, tf.float32))
-    def shape(c, p, t): c.set_shape((None, F.CHAR_LEN)); p.set_shape((None, F.URL_LEN)); t.set_shape((None,)); return (c, p), t
-    return d.batch(1024).map(get, tf.data.AUTOTUNE).map(shape).prefetch(8)
-def caught(p, idx, q): real = p[src[idx] == "crawl"]; return float((p[src[idx] == "phishing-new"] >= np.quantile(real, 1 - q)).mean())
-best = None
-for name, width, dim, drop, epochs in (("letters", 64, 0, .3, 6), ("letters+pieces", 64, 32, .3, 5), ("letters+pieces wide", 128, 32, .4, 7)):
-    m = build(width, dim, drop); steps = epochs * (len(tr) // 1024 + 1)
-    m.compile(tf.keras.optimizers.AdamW(tf.keras.optimizers.schedules.CosineDecay(2e-3, steps), weight_decay=1e-3), tf.keras.losses.BinaryCrossentropy(label_smoothing=0.02))
-    m.fit(feed(tr, True), epochs=epochs, verbose=2); p = m.predict(feed(va, False), verbose=0).ravel(); s = caught(p, va, TARGET_FPR)
-    print("VALIDATION", name, *("%.1f%%@%.1f%%" % (100 * caught(p, va, q), 100 * q) for q in (.02, .01, .005)), "params", m.count_params(), "%.0fs" % (time.time() - t0), flush=True)
-    if best is None or s > best[0]: best = (s, name, m, p)
-_, name, m, p = best; threshold = float(np.ceil(np.quantile(p[src[va] == "crawl"], 1 - TARGET_FPR) * 1000) / 1000)
-q = m.predict(feed(te, False), verbose=0).ravel(); hit, bad = q >= threshold, y[te] == 1
-tp, fn, fp, tn = (int(a.sum()) for a in (hit & bad, ~hit & bad, hit & ~bad, ~hit & ~bad))
-r = dict(accuracy=(tp + tn) / len(te), precision=tp / (tp + fp), recall=tp / (tp + fn), f1=2 * tp / (2 * tp + fp + fn), false_positive_rate=fp / (fp + tn), threshold=threshold,
-         test_size=len(te), train_size=len(tr), positives=int(y.sum()), negatives=int((1 - y).sum()), accuracy_by_source={s: float((hit == bad)[src[te] == s].mean()) for s in ("phishing-new", "crawl", "home")}, trained=time.strftime("%Y-%m-%d"))
-conv = tf.lite.TFLiteConverter.from_keras_model(m); conv.optimizations = [tf.lite.Optimize.DEFAULT]; conv.target_spec.supported_types = [tf.float16]
-open("url.tflite", "wb").write(conv.convert()); it = tf.lite.Interpreter("url.tflite"); it.allocate_tensors(); print([(d["name"], d["shape"].tolist()) for d in it.get_input_details()])
-pick = np.random.default_rng(42).choice(te, 12, replace=False); gold = []
-for i in pick:
-    for d in it.get_input_details(): it.set_tensor(d["index"], (C if d["shape"][1] == F.CHAR_LEN else P)[i:i + 1])
-    t1 = time.perf_counter(); it.invoke(); ms = (time.perf_counter() - t1) * 1000; gold.append(dict(text=texts[i], chars=C[i].tolist(), ids=P[i].tolist(), prob=float(it.get_tensor(it.get_output_details()[0]["index"])[0][0])))
-r["model_kb"] = round(os.path.getsize("url.tflite") / 1024, 1); print("CHOSEN", name, json.dumps(r, indent=1), "last call %.2f ms" % ms, "%.0fs" % (time.time() - t0))
-json.dump(dict(metrics=r, golden=gold), open("result.json", "w"))
+def pieces(urls): return matrix([F.url_counts(u) for u in urls], F.URL_BUCKETS)
+
+def fit(X, y, src):
+    w = np.where(src == "sms", 10.0, 1.0)  # few, and the very links people get
+    return SGDClassifier(loss="log_loss", alpha=3e-7, max_iter=8, tol=None, random_state=SEED, average=True).fit(X, y, sample_weight=w)
+
+if __name__ == "__main__":
+    rows = [l.rstrip("\n").split("\t") for l in gzip.open("data/links.tsv.gz", "rt", encoding="utf-8")]; urls = [r[0] for r in rows]
+    y, src, fold = np.array([r[1] == "1" for r in rows]), np.array([r[2] for r in rows]), np.array([float(r[3]) for r in rows])
+    with Pool(4) as pool: X = vstack(pool.map(pieces, [urls[i:i + 30000] for i in range(0, len(urls), 30000)])).tocsr()
+    # So few SMS links exist that half of their sites are needed for the test.
+    sms = src == "sms"; tr, va, te = np.where(sms, fold < .5, fold < .8), (fold >= .8) & (fold < .9) & ~sms, np.where(sms, fold >= .5, fold >= .9)
+    m = fit(X[tr], y[tr], src[tr]); blob = pack(m.coef_[0], m.intercept_[0]); p = predict(blob, X)
+    limit = float(np.ceil(np.quantile(p[va & np.isin(src, ["crawl", "page-india", "page-free"])], 1 - FALSE_ALARMS) * 1000) / 1000)
+    from fetch_pages import FREE
+    free = np.array([any(f".{h}/" in u + "/" for h in FREE) for u in urls]); hit = p >= limit; share = lambda rows: float(hit[rows].mean())
+    by = {"new_phishing": share(te & (src == "phishing-new")), "free_hosted_phishing": share(te & free & y), "pages": share(te & (src == "crawl")), "home_pages": share(te & (src == "home")),
+          "indian_pages": share(te & (src == "page-india")), "free_hosted_pages": share(te & (src == "page-free")), "short_links": share(te & (src == "page-short")), "links_in_sms": share(te & sms)}
+    own = {"new_phishing": share(tr & (src == "phishing-new")), "pages": share(tr & (src == "crawl"))}
+    test = te & (src != "phishing-old") & ~sms; overall = scores(hit[test], y[test])
+    print(json.dumps(dict(limit=limit, flagged_on_unseen_sites=by, flagged_in_its_own_training=own, overall=overall), indent=1))
+    if "--write" in sys.argv:
+        m = fit(X, y, src); blob = pack(m.coef_[0], m.intercept_[0]); open(ASSETS + "url.bin", "wb").write(blob)
+        metrics = json.load(open(ASSETS + "metrics.json", encoding="utf-8"))
+        metrics["url"] = dict(overall, threshold=limit, flagged=by, train_size=len(y), positives=int(y.sum()), negatives=int((~y).sum()), model_kb=round(len(blob) / 1024, 1), trained=time.strftime("%Y-%m-%d"))
+        metrics["sources"].update(url_positive="Phishing.Database links", url_negative="Common Crawl pages (also on free hosting, in India and behind short links), home pages of Tranco top sites, links in honest Indian SMS")
+        json.dump(metrics, open(ASSETS + "metrics.json", "w"), indent=2)
+        golden = json.load(open(GOLDEN, encoding="utf-8")); pick = np.random.default_rng(SEED).choice(np.flatnonzero(~sms), 300, replace=False)
+        golden["url"] = [dict(text=urls[i], pieces=sum(F.url_counts(urls[i])), prob=round(float(q), 6)) for i, q in zip(pick, predict(blob, X[pick]))]
+        json.dump(golden, open(GOLDEN, "w", encoding="utf-8"), ensure_ascii=False); print("written")

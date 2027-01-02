@@ -161,9 +161,10 @@ class MainActivity : FragmentActivity() {
         super.onCreate(savedInstanceState)
         // After setContent has run (this is posted), so the overlay is added on top of the screen.
         window.decorView.post { com.teamtokito.tokito.ui.components.installMessageHost(this) }
-        widgetActionState = intent?.getStringExtra(TokitoWidgetProvider.EXTRA_WIDGET_ACTION)
-        readAuthLink(intent)
-
+        if (savedInstanceState == null) { // a rotation or language change delivers the same intent again
+            widgetActionState = intent?.getStringExtra(TokitoWidgetProvider.EXTRA_WIDGET_ACTION)
+            readAuthLink(intent)
+        }
 
         // A lost Keystore key makes the vault, and so the database passphrase, unreadable. Offer a
         // clean start instead of crashing on every launch.
@@ -173,6 +174,7 @@ class MainActivity : FragmentActivity() {
         }
 
         com.teamtokito.tokito.update.Updates.onOpen(this)
+        com.teamtokito.tokito.net.DnsGuardService.restore(this)
         setContent {
             val themeController = rememberTokitoThemeController(this)
             val themeConfig = themeController.config
@@ -262,9 +264,17 @@ class MainActivity : FragmentActivity() {
                 fun finishEvents(items: List<com.teamtokito.tokito.db.CapturedEvent>) {
                     scope.launch {
                         items.forEach { db.eventDao().deleteEvent(it) }
+                        // A deadline found in a mail also has an alarm, which must not ring for something already done.
+                        val alarms = items.filter { it.sourceApp.startsWith("email:") }.mapNotNull { db.reminderDao().forEmailTask(it.extractedWhat.orEmpty()) }
+                        alarms.forEach { ReminderScheduler.cancel(context, it.taskId); db.reminderDao().deleteByTaskId(it.taskId) }
                         com.teamtokito.tokito.ui.components.Messages.show(
                             context.getString(R.string.td_done_msg),
-                            context.getString(R.string.c_undo) to { scope.launch { items.forEach { db.eventDao().insertEvent(it) } } }
+                            context.getString(R.string.c_undo) to {
+                                scope.launch {
+                                    items.forEach { db.eventDao().insertEvent(it) }
+                                    alarms.forEach { db.reminderDao().insertReminder(it); ReminderScheduler.schedule(context, it.taskId, db.taskDao().getTaskById(it.taskId)?.title ?: "Tokito Reminder", it.triggerTime) }
+                                }
+                            }
                         )
                     }
                 }
@@ -383,7 +393,8 @@ class MainActivity : FragmentActivity() {
                                         chatHistory = allChatHistory,
                                         memories = allMemoriesOrNull.orEmpty(),
                                         dispatcher = dispatcher,
-                                        onSaveMessage = { m -> scope.launch { app.writeMessageSync(m) } },
+                                        voiceOpen = voiceOpen,
+                                        onSaveMessage = { m -> app.appScope.launch { app.writeMessageSync(m) } },
                                         onClearChatHistory = { scope.launch { app.clearChatHistorySync() } },
                                         onDeleteThread = { tid -> scope.launch { db.chatHistoryDao().deleteThread(tid) } },
                                         onDeleteMessagesFrom = { tid, ts -> scope.launch { db.chatHistoryDao().deleteMessagesFrom(tid, ts) } },
@@ -620,7 +631,6 @@ class MainActivity : FragmentActivity() {
                     }
                 }
 
-                // Leaving the app mid-sentence stops the microphone rather than listening in the background.
                 val lifecycleOwner = LocalLifecycleOwner.current
                 DisposableEffect(lifecycleOwner) {
                     val observer = LifecycleEventObserver { _, event ->

@@ -493,7 +493,7 @@ object ChatContextManager {
                 append("<|im_start|>assistant\n")
             }
             PromptFormat.GEMMA -> {
-                append("<bos><|turn>system\n")
+                append("<|turn>system\n") // no <bos>: the runtime adds it
                 append(systemBlock)
                 if (groundingBlock.isNotBlank()) append("\n\n").append(groundingBlock)
                 if (!summaryBlock.isNullOrBlank()) append("\n\n").append(summaryBlock)

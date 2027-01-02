@@ -14,6 +14,7 @@ import com.teamtokito.tokito.db.entities.Memory
 import com.teamtokito.tokito.ui.T
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
@@ -47,11 +48,18 @@ class VoiceSession(
         voice = VoiceCatalog.find(voice.lang, g)
     }
 
-    /** Picks the language to listen for and answer in, and with it the matching neural voice. */
+    /** Picks the language to listen for and answer in, and with it the matching neural voice. An answer in the old language stops. */
     fun setLang(l: VoiceLang) {
+        if (l == voice.lang) return
+        useLang(l)
+        if (phase != VoicePhase.Idle) listen()
+    }
+
+    private fun useLang(l: VoiceLang) {
         VoiceCatalog.setSpokenLang(context, l)
         voice = VoiceCatalog.find(l, voice.gender)
-        if (phase == VoicePhase.Listening) listen()
+        // The small model goes on in the language of the earlier turns, whatever it is told: after Hindi, 4 of 12 answers were English; without them, 12.
+        history.clear()
     }
 
     private var auto = false
@@ -81,6 +89,7 @@ class VoiceSession(
 
     private fun onHeard(text: String) {
         heard = text
+        VoiceCatalog.askedLang(text)?.let { if (it != voice.lang) useLang(it) }
         phase = VoicePhase.Thinking
         job = scope.launch {
             val (events, memories) = data()
@@ -92,6 +101,7 @@ class VoiceSession(
             val answer = runCatching {
                 dispatcher.processChatTurn(query = text, history = history.toList(), events = events, memories = memories, settings = settings).message
             }.getOrElse { T.s(R.string.vm_error) }
+            ensureActive() // stopped or switched to another language meanwhile: this answer is not wanted any more
             history += ChatHistoryEntity(role = "user", message = text)
             history += ChatHistoryEntity(role = "assistant", message = answer)
             while (history.size > 12) history.removeAt(0)

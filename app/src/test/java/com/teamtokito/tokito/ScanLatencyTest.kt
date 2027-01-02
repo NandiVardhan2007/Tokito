@@ -23,7 +23,7 @@ class ScanLatencyTest {
 
     @Test fun tokenizingAMessageAndAUrlIsFast() {
         val msg = "Dear customer your SBI account will be blocked today. Update PAN and KYC now: bit.ly/3xKyc9 ".repeat(5)
-        assertTrue(medianMs(400) { ScamWordsTest.model.score(msg) } < 100)
-        assertTrue(medianMs(400) { PhishTokens.urlIds("http://secure-login.example-bank.verify-account.xyz/signin?id=48213") } < 100)
+        assertTrue(medianMs(400) { ScamWordsTest.score(msg) } < 100)
+        assertTrue(medianMs(400) { PhishTokens.urlCounts("http://secure-login.example-bank.verify-account.xyz/signin?id=48213") } < 100)
     }
 }

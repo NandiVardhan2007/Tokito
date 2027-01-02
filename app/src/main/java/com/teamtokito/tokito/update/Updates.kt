@@ -74,7 +74,7 @@ object Updates {
     /** On opening the app: shows what an earlier look found, and looks again after a day. */
     fun onOpen(context: Context) {
         val app = context.applicationContext
-        if (_state.value != UpdateState.Unknown) return
+        if (_state.value != UpdateState.Unknown && _state.value != UpdateState.Latest) return // the process can live for days
         scope.launch {
             val found = prefs(app).getString(FOUND, null)?.let(::parse)?.takeIf { isNewer(it.version, BuildConfig.VERSION_NAME) }
             if (found != null) offer(app, found) else folder(app).deleteRecursively() // an installed or outdated APK

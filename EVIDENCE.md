@@ -40,18 +40,18 @@ Suites: `api`, `e2e`, `net`, `qr`, `r3`, `r4`, `units` in `agent/test/`. They co
 
 ### Scam-model accuracy
 
-Links trained and measured on 2027-01-01, messages on 2027-01-02; the numbers are in `app/src/main/assets/models/phish/metrics.json`, and `ml/README.md` shows how to repeat it.
+Trained and measured on 2027-01-02, on real messages and links only; the numbers are in `app/src/main/assets/models/phish/metrics.json`, and `ml/README.md` shows how to repeat it.
 
 | Model | Test size | Recall | False-positive rate | What was held out |
 |---|---|---|---|---|
-| Links, model alone | 45,777 | 82.8% of phishing | 1.05% of crawled pages, 0.43% of home pages | Whole sites; phishing sites absent from the older link list |
-| Messages, all real | 9,692 | 74.8% of scams | 0.24% | Whole wordings, 5-fold, near-copies removed |
-| Messages, real Indian (only 14 scams) | 1,811 | 50.0% | 0.50% | Whole wordings |
-| Everyday Indian alerts and scams written for the test | 581 | 91 of 130 scams | 4 of 451 | Everything; never trained on |
+| Links, model alone | 57,820 | 80.3% of new phishing | 0.46% of honest pages | Whole sites; phishing sites absent from the older link list |
+| Messages, Indian | 6,083 | 79.4% of reported scams | 0.85% | Messages that share most of their words are held out together |
+| Messages, rest of the world | 15,730 | 71.8% | 0.36% | The same |
+| Everyday alerts and scams written for the test | 581 | 64 of 130 scams | 3 of 451, 24 if a stranger had sent them | Everything; never trained on |
 
-The earlier 89.2% counted hundreds of near-copies of one scam. Counted once, the model before caught 70% of the real scams, and on the last row 72 of 130 with 37 false alarms.
+On its own training data the message model catches 87.8% of the Indian scams and the link model 82.5% of the phishing, so neither has learnt its examples by heart. 1.5.5 caught 41.6% of the same Indian scams. The 89.2% published before counted hundreds of near-copies of one scam.
 
-**The whole link check** (rules, offline list and model) on 2,351 links to newly listed phishing sites and 12,000 safe pages, none used in training: with a phishing list two weeks old it warned on 96.7% of the phishing, on 1.7% of crawled pages and on 0.5% of home pages. Of the phishing not on that list it caught 86.3%.
+**The link check without the offline list** (rules and model) on 2,352 links to new phishing sites and 18,979 honest pages, none used in training: it warned on 81.6% of the phishing, 1.4% of crawled pages, 0.7% of home pages, 0.2% of Indian pages and 1.0% of pages on free hosting.
 
 **Text aimed at the AI:** the previous guard model stopped 18.5% of 2,500 real everyday SMS. The patterns that replaced it stop 0 of 6,349.
 

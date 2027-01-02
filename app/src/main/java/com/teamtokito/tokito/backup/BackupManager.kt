@@ -140,7 +140,9 @@ object BackupManager {
                 onProgress(Stage.Preparing, 0f)
                 Backend.wake()
                 val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-                if (isForeignBackup(Backend.backupMeta()?.sha256, prefs.getString("last_sha", null), prefs.getLong("last_at", 0L))) {
+                val onServer = Backend.backupMeta()?.sha256
+                // "pending_sha": uploaded from here, but the server's answer got lost on the way.
+                if (isForeignBackup(onServer, prefs.getString("last_sha", null), prefs.getLong("last_at", 0L)) && onServer != prefs.getString("pending_sha", null)) {
                     throw BackendException(
                         "Your account has a backup from another phone. Restore it here, or delete it from the server to replace it.", 409
                     )
@@ -158,9 +160,11 @@ object BackupManager {
                 if (owner() != activeOwner) throw BackendException("Account changed. Backup cancelled.", 401)
 
                 onProgress(Stage.Uploading, 0f)
+                val sha = sha256Hex(sealed)
+                prefs.edit().putString("pending_sha", sha).commit()
                 val meta = Backend.uploadBackup(
                     file = sealed,
-                    sha256 = sha256Hex(sealed),
+                    sha256 = sha,
                     iterations = stored.iterations,
                     saltBase64 = Base64.encodeToString(stored.salt, Base64.NO_WRAP),
                     // HTTP headers must be ASCII; some device names are not.

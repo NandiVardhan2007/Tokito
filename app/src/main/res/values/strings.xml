@@ -196,7 +196,7 @@
     <string name="pr_fpr">False alarms</string>
     <string name="pr_size">Model size</string>
     <string name="pr_data_url">Trained on Phishing.Database links against real web pages from Common Crawl and popular sites from the Tranco list. Tested on sites it never saw.</string>
-    <string name="pr_data_msg">Trained on real SMS from three public collections, plus Indian scam and normal messages in English, Hindi and Telugu that our team and two open collections wrote, because few real Indian scams are published. The scores shown are on real messages only.</string>
+    <string name="pr_data_msg">Trained only on real messages from five public collections: scams that people reported, many of them in India, and honest SMS. Every score is for messages it had not seen.</string>
     <string name="pr_speed_h">Speed on this phone</string>
     <string name="pr_speed_f">Median time to judge one item, measured now on this device.</string>
     <string name="pr_run">Run speed test</string>
@@ -716,8 +716,8 @@ Don\'t click links or reply. Open Tokito to see why.</string>
     <string name="bk_auto_h">Automatic backups</string>
     <string name="bk_sign_out">Sign out</string>
     <string name="pr_trained">Evaluated %1$s</string>
-    <string name="pr_source_breakdown">Real Indian messages: %1$d of %2$d scams caught, %3$s of normal messages wrongly flagged. Indian messages we wrote, of kinds it never saw: %4$s of scams caught.</string>
-    <string name="pr_model_caveat">It can miss scams, most of all in Hindi and Telugu, where it has seen no real ones. It needs to be much surer before it warns about what an app says by itself.</string>
+    <string name="pr_source_breakdown">Real Indian messages: %1$d of %2$d scams caught, %3$s of normal messages wrongly flagged.</string>
+    <string name="pr_model_caveat">It can miss scams, most of all in Hindi and Telugu, where few real ones are published. It needs to be much surer before it warns about a company, an app or a saved contact.</string>
     <string name="pf_docs_h">Documents</string>
     <string name="pf_contact_h">Contact</string>
     <string name="pf_more_h">More</string>

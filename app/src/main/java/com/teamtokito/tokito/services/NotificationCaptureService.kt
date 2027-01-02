@@ -69,11 +69,14 @@ class NotificationCaptureService : NotificationListenerService() {
         val text = (extras.getCharSequence(Notification.EXTRA_BIG_TEXT)
             ?: extras.getCharSequence(Notification.EXTRA_TEXT))?.toString()?.trim()
         if (text.isNullOrBlank()) return
-        val fromPerson = packageName == android.provider.Telephony.Sms.getDefaultSmsPackage(this) || isConversation(notification.category, extras.getString(Notification.EXTRA_TEMPLATE))
+        val stranger = mayBeStranger(
+            packageName == android.provider.Telephony.Sms.getDefaultSmsPackage(this) || packageName.startsWith("com.whatsapp"),
+            isConversation(notification.category, extras.getString(Notification.EXTRA_TEMPLATE)), title
+        )
 
         serviceScope.launch {
             try {
-                processNotification(sbn.key, packageName, title, text, sbn.postTime, fromPerson)
+                processNotification(sbn.key, packageName, title, text, sbn.postTime, stranger)
             } catch (t: Throwable) {
                 Log.e(TAG, "Capture failed for $packageName: ${t.message}", t)
             }
@@ -86,7 +89,7 @@ class NotificationCaptureService : NotificationListenerService() {
         title: String,
         text: String,
         postTime: Long,
-        fromPerson: Boolean
+        stranger: Boolean
     ) {
         val app = application as TokitoApp
 
@@ -150,7 +153,7 @@ class NotificationCaptureService : NotificationListenerService() {
         // The wording check: the trained message model.
         val phishModel = if (trustedSender || com.teamtokito.tokito.security.ThreatReview.isFine(applicationContext, com.teamtokito.tokito.sync.SyncCrypto.indicator(text))) null else com.teamtokito.tokito.ml.PhishModel.get(applicationContext)
         val modelScore = phishModel?.messageScore(text) ?: 0f
-        val modelFlag = phishModel != null && modelScore >= (if (fromPerson) phishModel.messageThreshold else phishModel.appThreshold)
+        val modelFlag = phishModel != null && modelScore >= (if (stranger) phishModel.messageThreshold else phishModel.knownSenderThreshold)
 
         // Trace: which campaign does this belong to? Before the firewall below, which can end processing early.
         val campaign = if (trustedSender) null else {
@@ -227,7 +230,7 @@ class NotificationCaptureService : NotificationListenerService() {
         val layaDecisions = app.layaDecisionEngine?.decide(text, layaQuestions)
 
         // Use the rule-based fallback if the engine is unavailable so notifications are never parked.
-        if (!choices.getBoolean("watch_deadlines", true)) return
+        if (!choices.getBoolean("watch_deadlines", true)) { app.database.notificationDao().markProcessed(notifId.toInt()); return }
         val engine = app.extractionEngine
         var extracted = engine?.extract(text) ?: ExtractionEngine.ruleBased(text)
 
@@ -295,6 +298,13 @@ class NotificationCaptureService : NotificationListenerService() {
         /** A message someone wrote: chat, SMS and mail apps mark these for Android. Everything else is the app speaking for itself. */
         fun isConversation(category: String?, template: String?): Boolean =
             category == Notification.CATEGORY_MESSAGE || category == Notification.CATEGORY_EMAIL || template?.endsWith("MessagingStyle") == true
+
+        /**
+         * Whether someone unknown may have written this. SMS and WhatsApp show a saved contact by name, a company by its registered
+         * sender (VM-SWIGGY) and a stranger by number or "~name"; other chat apps show a name for everyone.
+         */
+        fun mayBeStranger(showsNumbers: Boolean, isConversation: Boolean, title: String): Boolean =
+            if (showsNumbers) title.isBlank() || '~' in title || title.count(Char::isDigit) >= 7 else isConversation
 
         /** A music player, download or background service: a status, not a message from anyone. */
         fun isStatus(category: String?, template: String?, hasMediaSession: Boolean): Boolean =

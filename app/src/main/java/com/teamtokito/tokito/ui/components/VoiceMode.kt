@@ -66,8 +66,11 @@ fun VoiceModeOverlay(
     val session = remember { VoiceSession(context, scope, dispatcher, data) }
     DisposableEffect(Unit) { onDispose { session.close() } }
     LaunchedEffect(Unit) { session.listen() }
+    // Android gives no microphone to an app in the background, and nobody wants it to talk on over another app.
+    androidx.lifecycle.compose.LifecycleEventEffect(androidx.lifecycle.Lifecycle.Event.ON_STOP) { session.interrupt() }
     // This page covers Today, whose pastel stage asks for dark status icons.
     val view = androidx.compose.ui.platform.LocalView.current
+    DisposableEffect(view) { view.keepScreenOn = true; onDispose { view.keepScreenOn = false } }
     DisposableEffect(colors.isDark) {
         val bars = (context as? android.app.Activity)?.window?.let { androidx.core.view.WindowCompat.getInsetsController(it, view) }
         val before = bars?.isAppearanceLightStatusBars

@@ -32,6 +32,9 @@ object ReminderScheduler {
         )
     }
 
+    fun canBeExact(context: Context): Boolean =
+        Build.VERSION.SDK_INT < 31 || (context.getSystemService(Context.ALARM_SERVICE) as AlarmManager).canScheduleExactAlarms()
+
     /** Arms the alarm. Returns true when an exact alarm was set, false when it fell back to inexact. */
     fun schedule(context: Context, taskId: Int, title: String, triggerTime: Long): Boolean {
         val alarmManager = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager

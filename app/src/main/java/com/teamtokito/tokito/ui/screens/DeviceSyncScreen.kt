@@ -54,6 +54,7 @@ fun DeviceSyncScreen(onBack: () -> Unit) {
     val scope = rememberCoroutineScope()
     val haptics = rememberHaptics()
     var tick by remember { mutableIntStateOf(0) }
+    androidx.lifecycle.compose.LifecycleResumeEffect(Unit) { tick++; onPauseOrDispose {} } // the scanner pairs in its own screen
     var code by remember { mutableStateOf("") }
     var domain by remember { mutableStateOf("") }
     var message by remember { mutableStateOf<Pair<String, Boolean>?>(null) }

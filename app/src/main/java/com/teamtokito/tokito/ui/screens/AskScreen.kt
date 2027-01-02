@@ -165,6 +165,7 @@ fun AskScreen(
     chatHistory: List<ChatHistoryEntity>,
     memories: List<Memory>,
     dispatcher: AssistantIntentDispatcher,
+    voiceOpen: Boolean,
     onSaveMessage: (ChatHistoryEntity) -> Unit,
     onClearChatHistory: () -> Unit = {},
     onDeleteThread: (String) -> Unit = {},
@@ -211,6 +212,7 @@ fun AskScreen(
     var showThinkingDots by remember { mutableStateOf(false) }
     var cancelRequested by remember { mutableStateOf(false) }
     var streamingMessage by remember { mutableStateOf<ChatMessage?>(null) }
+    var streamingThread by remember { mutableStateOf("") }
     var pinnedSummary by remember(activeThreadId) { mutableStateOf<String?>(null) }
     var measuredReport by remember(activeThreadId) { mutableStateOf<ContextWindowReport?>(null) }
     var pendingAttachment by remember { mutableStateOf<ChatAttachment?>(null) }
@@ -220,6 +222,7 @@ fun AskScreen(
     var speakingTimestamp by remember { mutableStateOf<Long?>(null) }
     val speaker = remember { Speaker(context) }
     var reading by remember { mutableStateOf<Job?>(null) }
+    LaunchedEffect(voiceOpen) { if (voiceOpen) { reading?.cancel(); speaker.stop(); speakingTimestamp = null } } // voice mode would hear it
     var inlineStatus by remember { mutableStateOf<Pair<String, Boolean>?>(null) }
 
     var liveFrom by remember { mutableIntStateOf(Int.MAX_VALUE) }
@@ -295,7 +298,7 @@ fun AskScreen(
     }
 
     val displayMessages = remember(threadMessages, streamingMessage) {
-        val stream = streamingMessage
+        val stream = streamingMessage.takeIf { streamingThread == activeThreadId }
         if (stream != null && stream.text.isNotEmpty()) threadMessages + stream else threadMessages
     }
 
@@ -343,6 +346,8 @@ fun AskScreen(
         attachment: ChatAttachment?,
         saveUserMessage: Boolean
     ) {
+        val threadId = activeThreadId // another chat may be open by the time the answer is there
+        streamingThread = threadId
         thinking = true
         cancelRequested = false
         streamingMessage = ChatMessage(
@@ -362,14 +367,15 @@ fun AskScreen(
                     role = "user",
                     message = query,
                     timestamp = userTs,
-                    threadId = activeThreadId,
+                    threadId = threadId,
                     threadTitle = threadTitleHint,
                     attachmentLabel = attachment?.label
                 )
             )
         }
 
-        scope.launch {
+        // Not the screen's own scope: changing tab or turning the phone would throw the answer away.
+        (app?.appScope ?: scope).launch(kotlinx.coroutines.Dispatchers.Main.immediate) {
             try {
                 val response = dispatcher.processChatTurn(
                     query = query,
@@ -405,7 +411,7 @@ fun AskScreen(
                         role = "assistant",
                         message = finalMessage,
                         timestamp = System.currentTimeMillis(),
-                        threadId = activeThreadId,
+                        threadId = threadId,
                         threadTitle = threadTitleHint,
                         actionLabel = response.actionLabel,
                         routedModelBadge = response.routedModelBadge,
@@ -423,7 +429,7 @@ fun AskScreen(
                         role = "assistant",
                         message = T.s(R.string.ask_wrong, e.message ?: T.s(R.string.ask_unknown)),
                         timestamp = System.currentTimeMillis(),
-                        threadId = activeThreadId,
+                        threadId = threadId,
                         threadTitle = threadTitleHint,
                         actionLabel = "Error",
                         failed = true

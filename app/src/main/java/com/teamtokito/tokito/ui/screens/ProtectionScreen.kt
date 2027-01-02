@@ -82,7 +82,7 @@ fun ProtectionScreen(onBack: () -> Unit) {
                 val trainedDate = m.optString("trained").ifBlank { model.metrics.optString("trained") }
                 val bySource = m.optJSONObject("by_source")
                 val sizeKb = assetKb(
-                    if (key == "url") "models/phish/url.tflite" else "models/phish/msg.bin",
+                    if (key == "url") "models/phish/url.bin" else "models/phish/msg.bin",
                     m.getDouble("model_kb")
                 )
                 val footer = if (key == "url") {
@@ -94,12 +94,11 @@ fun ProtectionScreen(onBack: () -> Unit) {
                     buildString {
                         append(context.getString(R.string.pr_data_msg))
                         val india = bySource?.optJSONObject("real_india")
-                        val written = bySource?.optJSONObject("written_india")
-                        if (india != null && written != null) {
+                        if (india != null) {
                             val scams = india.getInt("scams")
                             append("\n")
                             append(context.getString(R.string.pr_source_breakdown, Math.round(india.getDouble("recall") * scams).toInt(), scams,
-                                pct(india.getDouble("false_positive_rate")), pct(written.getDouble("recall"))))
+                                pct(india.getDouble("false_positive_rate"))))
                             append(" ").append(context.getString(R.string.pr_model_caveat))
                         }
                         if (trainedDate.isNotBlank()) append(" · ").append(context.getString(R.string.pr_trained, trainedDate))

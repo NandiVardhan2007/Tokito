@@ -20,7 +20,7 @@ Tokito is designed around local-first processing: notifications, documents, and 
 - **Prompt Injection & Scam Vectors**:
   - `PromptInjectionGuard` looks for text that gives orders to an AI in captured notifications and mail before LLM extraction. It does not yet screen email bodies, chat input or documents.
   - `EmailThreatScanner` scores each inbox message (failed SPF/DKIM/DMARC, forged display names, links whose text and target differ, dangerous links, scam wording) and `EmailThreatNotifier` alerts on likely phishing. Only inbox mail is judged.
-  - `PhishModel` scores incoming text with the trained message model (`msg.bin`). Chat, SMS and mail notifications are flagged from a score of 0.75; what an app says by itself only from 0.9, so a scam shown by an app that does not mark its messages as messages can be missed.
+  - `PhishModel` scores incoming text with the trained message model (`msg.bin`). A message that may come from a stranger is flagged from a score of 0.8: in SMS and WhatsApp one whose sender is shown as a number, in other chat and mail apps any. A registered company sender, a saved contact or an app speaking for itself is flagged only from 0.97, so a scam sent from a friend's stolen account or a misused company sender can be missed; its links are still checked.
 
 ## Zero-Knowledge Encrypted Backup (`BackupCrypto.kt`)
 

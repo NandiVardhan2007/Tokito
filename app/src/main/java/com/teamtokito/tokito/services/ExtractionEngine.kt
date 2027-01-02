@@ -71,6 +71,7 @@ class ExtractionEngine(
     var lastInferenceMode: String = "Rule-based Regex"
         private set
 
+    private val chatsWaiting = java.util.concurrent.atomic.AtomicInteger()
     private var unloadJob: Job? = null
     private val scope = CoroutineScope(Dispatchers.IO + SupervisorJob())
     private val IDLE_UNLOAD_DELAY_MS = 25_000L
@@ -106,7 +107,7 @@ class ExtractionEngine(
      * Only one model is in memory at a time. [forTasks] takes the one that reads messages best, unless chat has its own
      * loaded right now: a running conversation is not interrupted for a notification.
      */
-    private suspend fun getOrLoadLlm(forTasks: Boolean = false): Engine? = mutex.withLock {
+    private suspend fun getOrLoadLlm(forTasks: Boolean = false): Engine? = withContext(Dispatchers.IO) { mutex.withLock { // IO: loading takes seconds, and screens call this
         unloadJob?.cancel()
         unloadJob = null
 
@@ -120,11 +121,9 @@ class ExtractionEngine(
             Log.d(TAG, "On-Demand: Loading LLM into RAM for active inference from $path")
             llmInference = loadModel(path)
             if (llmInference == null && isGemmaPath(path)) {
-                // A downloaded model this build cannot run is removed, so chat falls back to the bundled one.
-                Log.w(TAG, "The downloaded model failed to load; removing it and using the bundled model")
-                File(path).delete()
-                ModelCatalog.invalidateCache()
-                activeModelPath = ModelCatalog.getActiveModelPath(context)
+                // Too little memory just now is no reason to delete a 2.5 GB download: until the app restarts, the small model chats.
+                Log.w(TAG, "Plus failed to load; using the small model")
+                activeModelPath = ModelCatalog.getTaskModelPath(context)?.takeIf { it != path }
                 llmInference = activeModelPath?.let { loadModel(it) }
             }
             if (llmInference != null) {
@@ -132,7 +131,7 @@ class ExtractionEngine(
             }
         }
         llmInference
-    }
+    } }
 
     /**
      * Schedules unloading the LLM from memory after active usage finishes.
@@ -289,6 +288,7 @@ class ExtractionEngine(
         }
         return withContext(Dispatchers.IO) {
             mutex.withLock {
+                if (isCancelled?.invoke() == true) return@withLock null // stopped while waiting for its turn
                 if (llm !== llmInference) {
                     Log.w(TAG, "LLM inference skipped: model session was closed or switched")
                     return@withLock null
@@ -339,8 +339,20 @@ class ExtractionEngine(
                         }
                     )
                     withTimeoutOrNull(INFERENCE_TIMEOUT_MS) {
-                        collector.deferred.await()
+                        var answer: String? = null
+                        while (answer == null) {
+                            answer = withTimeoutOrNull(150) { collector.deferred.await() }
+                            // Stop also works before the first word, while the model is still reading.
+                            if (answer == null && isCancelled?.invoke() == true) {
+                                collector.stopped = true
+                                runCatching { session.cancelProcess() }
+                                answer = collector.accumulated.toString()
+                            }
+                        }
+                        answer
                     } ?: collector.accumulated.toString().takeIf { it.isNotBlank() }
+                } catch (e: kotlinx.coroutines.CancellationException) {
+                    throw e
                 } catch (e: Exception) {
                     Log.w(TAG, "LLM inference failed: ${e.message}")
                     collector.accumulated.toString().takeIf { it.isNotBlank() }
@@ -397,7 +409,8 @@ class ExtractionEngine(
      */
     suspend fun extract(text: String): ExtractedData? {
         val startTime = System.currentTimeMillis()
-        val llm = getOrLoadLlm(forTasks = true)
+        // A person waiting for an answer goes first: meanwhile messages are read by the rules.
+        val llm = if (chatsWaiting.get() > 0) null else getOrLoadLlm(forTasks = true)
 
         if (llm != null) {
             try {
@@ -426,7 +439,7 @@ class ExtractionEngine(
                     Output:
                 """.trimIndent()
 
-                val rawOutput = runLlm(llm, prompt)
+                val rawOutput = runLlm(llm, prompt, isCancelled = { chatsWaiting.get() > 0 })
                 if (rawOutput != null) {
                     val latency = System.currentTimeMillis() - startTime
                     lastInferenceLatencyMs = latency
@@ -545,9 +558,10 @@ class ExtractionEngine(
             if (installedLlmPath != null) activeModelPath = installedLlmPath
         }
 
-        val llm = getOrLoadLlm() ?: return StreamingChatOutcome(text = null, report = null)
-        val loadedModelId = ModelCatalog.getActiveModelId(context)
+        chatsWaiting.incrementAndGet()
         try {
+            val llm = getOrLoadLlm() ?: return StreamingChatOutcome(text = null, report = null)
+            val loadedModelId = if (isGemmaPath(loadedPath)) ModelCatalog.ID_GEMMA else ModelCatalog.ID_QWEN
             val built: BuiltChatPrompt = ChatContextManager.buildPrompt(
                 query = query,
                 history = history,
@@ -581,6 +595,7 @@ class ExtractionEngine(
                 wasStoppedEarly = isCancelled?.invoke() == true
             )
         } finally {
+            chatsWaiting.decrementAndGet()
             scheduleAutoUnload()
         }
     }
@@ -674,7 +689,7 @@ class ExtractionEngine(
         }
 
         fun clearNativeCache(context: Context): Int {
-            val dropped = context.cacheDir.listFiles { f -> f.isFile && f.name.endsWith(".cache") }.orEmpty()
+            val dropped = context.cacheDir.listFiles { f -> f.isFile && (f.name.endsWith(".cache") || f.name.endsWith("_cache")) }.orEmpty()
             dropped.forEach { it.delete() }
             File(context.noBackupFilesDir, LOAD_MARKER).delete()
             return dropped.size

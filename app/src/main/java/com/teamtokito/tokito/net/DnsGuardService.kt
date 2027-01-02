@@ -3,8 +3,16 @@ package com.teamtokito.tokito.net
 import android.content.Context
 import android.content.Intent
 import android.net.ConnectivityManager
+import android.net.LinkProperties
+import android.net.Network
+import android.net.NetworkCapabilities
+import android.net.NetworkRequest
 import android.net.VpnService
+import android.os.Build
+import android.os.Handler
+import android.os.Looper
 import android.os.ParcelFileDescriptor
+import android.system.OsConstants
 import android.util.Log
 import com.teamtokito.tokito.security.AuditLog
 import com.teamtokito.tokito.security.ThreatHostList
@@ -25,6 +33,13 @@ import java.util.concurrent.Executors
 class DnsGuardService : VpnService() {
     private var tun: ParcelFileDescriptor? = null
     @Volatile private var running = false
+    @Volatile private var upstream: InetAddress = InetAddress.getByName("1.1.1.1")
+    private val connectivity by lazy { getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager }
+
+    /** The DNS server of home Wi-Fi cannot be reached from mobile data, so it changes with the network. */
+    private val networkWatcher = object : ConnectivityManager.NetworkCallback() {
+        override fun onLinkPropertiesChanged(network: Network, link: LinkProperties) { dnsOf(link)?.let { upstream = it } }
+    }
     private val pool = Executors.newFixedThreadPool(4)
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -33,23 +48,25 @@ class DnsGuardService : VpnService() {
         return START_STICKY
     }
 
-    private fun upstreamDns(): InetAddress {
-        val cm = getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
-        val fromSystem = cm.activeNetwork?.let { cm.getLinkProperties(it) }?.dnsServers?.firstOrNull { it.address.size == 4 }
-        return fromSystem ?: InetAddress.getByName("1.1.1.1")
-    }
+    private fun dnsOf(link: LinkProperties?): InetAddress? = link?.dnsServers?.let { all -> all.firstOrNull { it.address.size == 4 } ?: all.firstOrNull() }
 
     private fun start() {
-        val upstream = upstreamDns() // read before our own DNS server replaces it
+        connectivity.activeNetwork?.let { dnsOf(connectivity.getLinkProperties(it)) }?.let { upstream = it } // read before our own DNS server replaces it
         tun = Builder().setSession("Tokito web protection")
             .addAddress(CLIENT_IP, 32).addDnsServer(DNS_IP).addRoute(DNS_IP, 32) // only DNS comes here
-            .setBlocking(true).establish() ?: return
+            .allowFamily(OsConstants.AF_INET6) // without this Android blocks IPv6 for every app
+            .setBlocking(true).establish() ?: run { prefs().edit().putBoolean(PREF_ON, false).apply(); return }
         running = true
         prefs().edit().putBoolean(PREF_ON, true).apply()
-        Thread({ loop(tun!!, upstream) }, "dns-guard").start()
+        val real = NetworkRequest.Builder().addCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET).addCapability(NetworkCapabilities.NET_CAPABILITY_NOT_VPN).build()
+        runCatching {
+            if (Build.VERSION.SDK_INT >= 31) connectivity.registerBestMatchingNetworkCallback(real, networkWatcher, Handler(Looper.getMainLooper()))
+            else connectivity.registerNetworkCallback(real, networkWatcher)
+        }.onFailure { Log.w(TAG, "cannot follow network changes: ${it.message}") }
+        Thread({ loop(tun!!) }, "dns-guard").start()
     }
 
-    private fun loop(fd: ParcelFileDescriptor, upstream: InetAddress) {
+    private fun loop(fd: ParcelFileDescriptor) {
         val input = FileInputStream(fd.fileDescriptor)
         val output = FileOutputStream(fd.fileDescriptor)
         val buf = ByteArray(32767)
@@ -59,7 +76,7 @@ class DnsGuardService : VpnService() {
                 if (n <= 0) continue
                 val packet = buf.copyOf(n)
                 val q = DnsPacket.parseQuery(packet, n) ?: continue
-                pool.execute { answer(q, upstream, output) }
+                pool.execute { answer(q, output) }
             }
         } catch (e: Exception) {
             if (running) Log.w(TAG, "tunnel closed: ${e.message}")
@@ -76,7 +93,7 @@ class DnsGuardService : VpnService() {
         }
     }
 
-    private fun answer(q: DnsQuery, upstream: InetAddress, out: FileOutputStream) {
+    private fun answer(q: DnsQuery, out: FileOutputStream) {
         try {
             val reason = blockReason(q.name)
             val dnsReply = if (reason != null) {
@@ -103,6 +120,7 @@ class DnsGuardService : VpnService() {
 
     private fun stop() {
         running = false
+        runCatching { connectivity.unregisterNetworkCallback(networkWatcher) }
         prefs().edit().putBoolean(PREF_ON, false).apply()
         runCatching { tun?.close() }
         tun = null
@@ -126,6 +144,12 @@ class DnsGuardService : VpnService() {
         /** The system consent dialog to show first, or null when the user already approved. */
         fun consentIntent(context: Context): Intent? = VpnService.prepare(context)
         fun start(context: Context) { context.startService(Intent(context, DnsGuardService::class.java)) }
+        /** After a reboot or an update nothing runs although the switch says on: starts it again, or turns the switch off if Android's consent is gone. */
+        fun restore(context: Context) {
+            if (!isOn(context)) return
+            if (consentIntent(context) == null) runCatching { start(context) }.onFailure { Log.w(TAG, "could not restart: ${it.message}") }
+            else context.getSharedPreferences("tokito_prefs", 0).edit().putBoolean(PREF_ON, false).apply()
+        }
         fun stop(context: Context) { context.startService(Intent(context, DnsGuardService::class.java).setAction(ACTION_STOP)) }
     }
 }

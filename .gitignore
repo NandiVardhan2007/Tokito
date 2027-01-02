@@ -52,6 +52,7 @@ local.properties
 !app/src/main/assets/security/threat-hosts.bin
 !app/src/main/assets/models/m2v/m2v_weights.bin
 !app/src/main/assets/models/phish/msg.bin
+!app/src/main/assets/models/phish/url.bin
 *.cact
 *.tflite
 *.onnx

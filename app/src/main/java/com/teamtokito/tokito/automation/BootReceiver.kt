@@ -10,8 +10,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 
 /**
- * AlarmManager alarms do not survive a reboot. Re-arms every persisted reminder that is
- * still in the future.
+ * Alarms and web protection do not survive a reboot. Re-arms every reminder still to come, rings the ones missed in the
+ * last day while the phone was off, and turns web protection back on.
  */
 class BootReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
@@ -21,11 +21,12 @@ class BootReceiver : BroadcastReceiver() {
 
         val pending = goAsync()
         val appContext = context.applicationContext
+        com.teamtokito.tokito.net.DnsGuardService.restore(appContext)
         CoroutineScope(Dispatchers.IO).launch {
             try {
                 val db = AppDatabase.getDatabase(appContext)
                 val now = System.currentTimeMillis()
-                val reminders = db.reminderDao().getUpcoming(now)
+                val reminders = db.reminderDao().getUpcoming(now - 24 * 3_600_000L) // a reminder that rang has no row any more
                 for (r in reminders) {
                     val title = db.taskDao().getTaskById(r.taskId)?.title ?: "Tokito Reminder"
                     ReminderScheduler.schedule(appContext, r.taskId, title, r.triggerTime)

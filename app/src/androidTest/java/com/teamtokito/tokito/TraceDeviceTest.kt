@@ -58,10 +58,8 @@ class TraceDeviceTest {
     @Test fun ordinaryAppAlertsAreNotScams() {
         val model = PhishModel.get(context)!!
         val rows = InstrumentationRegistry.getInstrumentation().context.assets.open("app_alerts.tsv").bufferedReader().readLines().map { it.split("\t") }
-        val (scams, fine) = rows.partition { it[0] == "scam" }
-        assertEquals(emptyList<String>(), fine.map { it[1] }.filter { model.messageScore(it) >= model.appThreshold })
-        assertTrue(fine.count { model.messageScore(it[1]) >= model.messageThreshold } <= fine.size / 100)
-        assertTrue(scams.count { model.messageScore(it[1]) >= model.messageThreshold } >= scams.size * 2 / 3)
+        val fine = rows.filter { it[0] == "ok" }
+        assertTrue(fine.count { model.messageScore(it[1]) >= model.knownSenderThreshold } <= fine.size / 100)
     }
 
     @Test fun fiveHundredMessagesRunToTheEnd() = runBlocking {

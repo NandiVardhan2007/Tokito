@@ -4,6 +4,7 @@ import android.content.Context
 import com.teamtokito.tokito.db.AppDatabase
 import com.teamtokito.tokito.db.entities.CachedEmailEntity
 import com.teamtokito.tokito.db.entities.EmailAccountEntity
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import java.util.UUID
@@ -15,6 +16,9 @@ import java.util.UUID
 object EmailRepository {
 
     private val syncMutex = Mutex()
+    private val readingScope = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.IO)
+    /** The language model looking for deadlines in the mail of the last sync. */
+    @Volatile internal var reading: kotlinx.coroutines.Job? = null
     private val gmailClient = GmailRestClient()
 
     fun clientFor(provider: EmailProvider): EmailProviderClient = when (provider) {
@@ -104,11 +108,12 @@ object EmailRepository {
                 newUnread.filter { it.threatLevel == EmailThreatScanner.DANGER }
                     .take(5)
                     .forEach { EmailThreatNotifier.alert(context, it) }
-                EmailDeadlineExtractor.extractAndScheduleDeadlines(
-                    context = context,
-                    provider = provider,
-                    newSafeUnreadMessages = newUnread.filter { it.threatLevel != EmailThreatScanner.DANGER }
-                )
+                // Up to a minute per mail: neither the screen nor sending a mail waits for it.
+                val safe = newUnread.filter { it.threatLevel != EmailThreatScanner.DANGER }
+                if (safe.isNotEmpty()) {
+                    val before = reading
+                    reading = readingScope.launch { before?.join(); runCatching { EmailDeadlineExtractor.extractAndScheduleDeadlines(context = context, provider = provider, newSafeUnreadMessages = safe) } }
+                }
             }
             Result.success(entities.size)
         } catch (e: Exception) {

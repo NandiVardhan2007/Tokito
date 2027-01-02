@@ -16,6 +16,7 @@ class EmailSyncWorker(context: Context, params: WorkerParameters) : CoroutineWor
 
     override suspend fun doWork(): Result {
         val (_, errors) = EmailRepository.syncAllAccounts(applicationContext, EmailFolder.INBOX)
+        EmailRepository.reading?.join() // the process may end with this work
         // Per-account errors (expired sign-in) are recorded on the account and shown in the app;
         // retrying them every 15 minutes would only drain the battery.
         return if (errors.isEmpty() || runAttemptCount >= 2) Result.success() else Result.retry()

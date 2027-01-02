@@ -108,7 +108,8 @@
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
-                <data android:scheme="com.teamtokito.tokito" android:path="/oauth2redirect" />
+                <!-- Not android:path: without a host Android ignores it, and this would also catch the password-reset links above. -->
+                <data android:scheme="com.teamtokito.tokito" android:sspPrefix="/oauth2redirect" />
             </intent-filter>
         </activity>
 

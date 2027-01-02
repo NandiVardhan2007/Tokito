@@ -67,4 +67,12 @@ class VoiceCatalogTest {
         assertTrue(VoiceCatalog.find(VoiceLang.TE, VoiceGender.Female).speaker in 0..23)
         assertTrue(VoiceCatalog.find(VoiceLang.TE, VoiceGender.Male).speaker in 24..38)
     }
+
+    @Test fun askingForALanguageSwitchesToItAndAskingAboutOneDoesNot() {
+        for (t in listOf("speak in English", "Can you talk in English please", "अंग्रेज़ी में बात करो", "स्पीक इन इंग्लिश", "switch to English", "ఇంగ్లీష్ లో మాట్లాడు")) assertEquals(t, VoiceLang.EN, VoiceCatalog.askedLang(t))
+        for (t in listOf("हिंदी में बोलो", "speak Hindi", "హిందీలో మాట్లాడు", "Hindi mein baat karo")) assertEquals(t, VoiceLang.HI, VoiceCatalog.askedLang(t))
+        for (t in listOf("తెలుగులో మాట్లాడు", "reply in Telugu", "तेलुगु में जवाब दो")) assertEquals(t, VoiceLang.TE, VoiceCatalog.askedLang(t))
+        for (t in listOf("What is water called in Hindi?", "I have an English exam tomorrow", "answer", "change Hindi to English", "", "मेरी अंग्रेज़ी की किताब कहाँ है"))
+            assertEquals(t, null, VoiceCatalog.askedLang(t))
+    }
 }

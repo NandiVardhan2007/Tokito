@@ -6,11 +6,8 @@ import com.teamtokito.tokito.security.LinkScanner
 import com.teamtokito.tokito.trace.LinkKind
 import com.teamtokito.tokito.trace.TraceExtractor
 import org.json.JSONObject
-import org.tensorflow.lite.Interpreter
-import java.io.FileInputStream
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
-import java.nio.channels.FileChannel
 import java.util.Locale
 import kotlin.math.exp
 import kotlin.math.ln
@@ -21,22 +18,20 @@ import kotlin.math.sqrt
  * PhishTokensTest replays what Python computed to prove the two sides agree.
  */
 object PhishTokens {
-    const val URL_BUCKETS = 65536
-    const val URL_LEN = 448
-    const val CHAR_LEN = 160
+    const val URL_BUCKETS = 1 shl 20
     const val MSG_BUCKETS = 1 shl 18
 
     private val WORD = Regex("[a-z0-9\\u0900-\\u097f\\u0c00-\\u0c7f]+")
     private val DIGIT = Regex("\\p{Nd}")
     private val SCHEME = Regex("^https?://")
+    /** Dates and times are left out: the scams people reported have theirs blanked, so a date would seem to prove honesty. */
+    private val GAP = Regex("""(?<!\p{L})(?:today|tonight|tomorrow|yesterday|(?:mon|tues|wednes|thurs|fri|satur|sun)day|(?:jan|febr)uary|march|april|june|july|august|(?:sept|nov|dec)ember|october|jan|feb|mar|apr|may|jun|jul|aug|sep|sept|oct|nov|dec|am|pm|hours?|hrs?|minutes?|mins?|days?)(?!\p{L})""")
 
     fun fnv1a(bytes: ByteArray): Long {
         var h = 0x811C9DC5L
         for (b in bytes) h = ((h xor (b.toLong() and 0xFF)) * 0x01000193L) and 0xFFFFFFFFL
         return h
     }
-
-    private fun pad(ids: List<Int>, len: Int) = IntArray(len) { ids.getOrElse(it) { 0 } }
 
     private fun address(url: String) = url.trim().lowercase(Locale.ROOT).replace(SCHEME, "")
     private fun grams(mark: Char, text: String, n: Int) = (0..text.length - n).map { mark + text.substring(it, it + n) }
@@ -56,19 +51,18 @@ object PhishTokens {
         )
     }
 
-    fun urlIds(url: String): IntArray = pad(urlTokens(url).map { (fnv1a(it.toByteArray()) % URL_BUCKETS + 1).toInt() }, URL_LEN)
-
-    /** The address letter by letter: 1 to 94 for printable ASCII, 95 for anything else. */
-    fun urlChars(url: String): IntArray =
-        pad(address(url).removePrefix("www.").trimEnd('/').take(CHAR_LEN).map { if (it in '!'..'~') it.code - 32 else 95 }, CHAR_LEN)
+    fun urlCounts(url: String): Map<Int, Int> = urlTokens(url).associate { (fnv1a(it.toByteArray()) % URL_BUCKETS).toInt() to 1 }
 
     /** Words, word pairs, pieces of words, and where the message sends the reader. */
     private fun messageTokens(text: String, popular: Set<String>): List<String> {
         // Digits become 0, so the model learns "a phone number", never one particular number.
-        val words = WORD.findAll(text.lowercase(Locale.ROOT).take(600).replace(DIGIT, "0")).map { it.value }.toList()
-        // Pieces of words, so inflected Hindi and Telugu and misspelt lures still match.
-        val pieces = words.map { "<$it>" }.filter { it.length > 4 }.flatMap { w -> (0..w.length - 4).map { "~" + w.substring(it, it + 4) } }
-        return words + words.zipWithNext { a, b -> "$a $b" } + pieces + signs(text, popular)
+        val plain = text.lowercase(Locale.ROOT).take(600).replace(DIGIT, "0")
+        return plain.split(GAP).flatMap { part ->
+            val words = WORD.findAll(part).map { it.value }.toList()
+            // Pieces of words, so inflected Hindi and Telugu and misspelt lures still match.
+            val pieces = words.map { "<$it>" }.filter { it.length > 4 }.flatMap { w -> (0..w.length - 4).map { "~" + w.substring(it, it + 4) } }
+            words + words.zipWithNext { a, b -> "$a $b" } + pieces
+        } + signs(text, popular)
     }
 
     private fun signs(text: String, popular: Set<String>): Set<String> =
@@ -98,22 +92,22 @@ object PhishTokens {
         messageTokens(text, popular).groupingBy { (fnv1a(it.toByteArray()) % MSG_BUCKETS).toInt() }.eachCount()
 }
 
-/** The scam message model: one weight per piece of a message. Trained by ml/train_msg.py, which writes [packed]: bias, scale, then a byte per piece. */
-class ScamWords(packed: ByteArray, private val popular: Set<String>) {
+/** A scam model: one weight per hashed piece of the text. [packed] is written by ml/hashed.py: bias, scale, then a byte per piece. */
+class HashedModel(packed: ByteArray, buckets: Int) {
     private val weights = packed.copyOfRange(8, packed.size)
     private val bias: Float
     private val scale: Float
 
     init {
-        require(weights.size == PhishTokens.MSG_BUCKETS) { "Not a message model" }
+        require(weights.size == buckets) { "Not a scam model" }
         ByteBuffer.wrap(packed).order(ByteOrder.LITTLE_ENDIAN).let { bias = it.getFloat(); scale = it.getFloat() }
     }
 
-    /** From 0 to 1, how much [text] reads like a scam. */
-    fun score(text: String): Float {
+    /** From 0 to 1, how much something made of these [pieces] looks like a scam. */
+    fun score(pieces: Map<Int, Int>): Float {
         var sum = 0.0
         var squares = 0.0
-        for ((piece, n) in PhishTokens.messageCounts(text, popular)) {
+        for ((piece, n) in pieces) {
             val v = 1 + ln(n.toDouble())
             sum += v * weights[piece]
             squares += v * v
@@ -122,18 +116,10 @@ class ScamWords(packed: ByteArray, private val popular: Set<String>) {
     }
 }
 
-/** The two on-device models: phishing URLs and scam messages. Both run in a few milliseconds at most. */
-class PhishModel private constructor(private val url: Interpreter, private val msg: ScamWords, val metrics: JSONObject) {
-    // The converter may order the two inputs either way, so each is recognised by its length.
-    private val lettersFirst = url.getInputTensor(0).shape()[1] == PhishTokens.CHAR_LEN
-
-    @Synchronized fun urlScore(u: String): Float {
-        val letters = arrayOf(PhishTokens.urlChars(u)); val pieces = arrayOf(PhishTokens.urlIds(u))
-        val out = Array(1) { FloatArray(1) }
-        url.runForMultipleInputsOutputs(if (lettersFirst) arrayOf(letters, pieces) else arrayOf(pieces, letters), mapOf(0 to out))
-        return out[0][0]
-    }
-    fun messageScore(t: String): Float = msg.score(t)
+/** The two on-device models: phishing links and scam messages. */
+class PhishModel private constructor(private val url: HashedModel, private val msg: HashedModel, private val popular: Set<String>, val metrics: JSONObject) {
+    fun urlScore(u: String): Float = url.score(PhishTokens.urlCounts(u))
+    fun messageScore(t: String): Float = msg.score(PhishTokens.messageCounts(t, popular))
 
     /** Median milliseconds per call over [n] runs, measured here on this phone. */
     fun benchmark(n: Int = 200): Pair<Double, Double> {
@@ -149,21 +135,17 @@ class PhishModel private constructor(private val url: Interpreter, private val m
 
     val urlThreshold: Float get() = metrics.getJSONObject("url").getDouble("threshold").toFloat()
     val messageThreshold: Float get() = metrics.getJSONObject("message").getDouble("threshold").toFloat()
-    /** For what an app says by itself ("your rider is on the way"). Scams come from people, so this takes much more. */
-    val appThreshold: Float get() = metrics.getJSONObject("message").getDouble("threshold_app").toFloat()
+    /** For what a company, an app or a saved contact sends. Of 4,912 reported Indian scams whose sender is known, 4,911 came from a phone number. */
+    val knownSenderThreshold: Float get() = metrics.getJSONObject("message").getDouble("threshold_known").toFloat()
 
     companion object {
         @Volatile private var instance: PhishModel? = null
-        private fun map(context: Context, path: String) = context.assets.openFd(path).use {
-            FileInputStream(it.fileDescriptor).channel.map(FileChannel.MapMode.READ_ONLY, it.startOffset, it.declaredLength)
-        }
 
         fun get(context: Context): PhishModel? = instance ?: synchronized(this) {
             instance ?: runCatching {
-                val opts = { Interpreter.Options().setNumThreads(1) }
+                fun model(name: String, buckets: Int) = HashedModel(context.assets.open("models/phish/$name").use { it.readBytes() }, buckets)
                 PhishModel(
-                    Interpreter(map(context, "models/phish/url.tflite"), opts()),
-                    ScamWords(context.assets.open("models/phish/msg.bin").use { it.readBytes() }, LinkChecker.popularSites(context)),
+                    model("url.bin", PhishTokens.URL_BUCKETS), model("msg.bin", PhishTokens.MSG_BUCKETS), LinkChecker.popularSites(context),
                     JSONObject(context.assets.open("models/phish/metrics.json").bufferedReader().readText())
                 )
             }.getOrNull()?.also { instance = it }

@@ -69,6 +69,15 @@ class NotificationCapturePipelineTest {
     }
 
     @Test
+    fun aNumberIsAStrangerAndARegisteredSenderIsNot() {
+        val stranger = com.teamtokito.tokito.services.NotificationCaptureService.Companion::mayBeStranger
+        for (t in listOf("+91 98480 12345", "9848012345", "~ Priya", "Flat 204 owners: +91 90000 12345", "")) assertTrue(t, stranger(true, true, t))
+        for (t in listOf("JD-HDFCBK-S", "VM-SWIGGY", "56161", "Amma", "Nithin 2")) assertFalse(t, stranger(true, true, t))
+        assertTrue("other chat apps show a name for everyone", stranger(false, true, "nithin.k"))
+        assertFalse("an app speaking for itself", stranger(false, false, "Rapido"))
+    }
+
+    @Test
     fun aWrongWarningForgivesTheMessageAndNotTheSender() {
         val review = com.teamtokito.tokito.security.ThreatReview
         fun state() = org.json.JSONObject("""{"flags":[{"key":"app|ravi","ind":"aa"},{"key":"app|ravi","ind":"bb"}]}""")

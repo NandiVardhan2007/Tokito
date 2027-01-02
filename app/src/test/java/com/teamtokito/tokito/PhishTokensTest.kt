@@ -1,36 +1,27 @@
 package com.teamtokito.tokito
 
+import com.teamtokito.tokito.ml.HashedModel
 import com.teamtokito.tokito.ml.PhishTokens
 import org.json.JSONObject
-import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.io.File
 import kotlin.math.abs
 
-/** The app's tokenizer must produce exactly the ids the Python training code produced (ml/out/golden.json). */
+/** The app must cut up a message or link, and score it, exactly as the Python training code does. */
 class PhishTokensTest {
     private val golden = JSONObject(javaClass.classLoader!!.getResource("phish_golden.json")!!.readText())
 
-    private fun check(kind: String, field: String = "ids", tokenize: (String) -> IntArray) {
-        val items = golden.getJSONArray(kind)
-        assertTrue(items.length() > 0)
-        for (i in 0 until items.length()) {
-            val o = items.getJSONObject(i)
-            val want = o.getJSONArray(field).let { a -> IntArray(a.length()) { a.getInt(it) } }
-            assertArrayEquals("$kind: ${o.getString("text")}", want, tokenize(o.getString("text")))
-        }
-    }
-
-    @Test fun urlIdsMatchTraining() = check("url", tokenize = PhishTokens::urlIds)
-    @Test fun urlLettersMatchTraining() = check("url", "chars", PhishTokens::urlChars)
-    @Test fun messagesScoreAsInTraining() {
-        val items = golden.getJSONArray("message").let { a -> (0 until a.length()).map { a.getJSONObject(it) } }
-        assertTrue(items.size > 1000)
+    private fun check(kind: String, atLeast: Int, model: HashedModel, cut: (String) -> Map<Int, Int>) {
+        val items = golden.getJSONArray(kind).let { a -> (0 until a.length()).map { a.getJSONObject(it) } }
+        assertTrue(items.size >= atLeast)
         assertEquals(emptyList<String>(), items.filter { o ->
-            val text = o.getString("text")
-            PhishTokens.messageCounts(text, ScamWordsTest.popular).entries.sumOf { it.key.toLong() * it.value } != o.getLong("pieces") ||
-                abs(ScamWordsTest.model.score(text) - o.getDouble("prob")) > 1e-4
+            val pieces = cut(o.getString("text"))
+            pieces.entries.sumOf { it.key.toLong() * it.value } != o.getLong("pieces") || abs(model.score(pieces) - o.getDouble("prob")) > 1e-4
         }.map { it.getString("text") })
     }
+
+    @Test fun linksScoreAsInTraining() = check("url", 300, HashedModel(File("src/main/assets/models/phish/url.bin").readBytes(), PhishTokens.URL_BUCKETS), PhishTokens::urlCounts)
+    @Test fun messagesScoreAsInTraining() = check("message", 1000, ScamWordsTest.model) { PhishTokens.messageCounts(it, ScamWordsTest.popular) }
 }

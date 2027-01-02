@@ -47,6 +47,13 @@ class ChatContextManagerTest {
         assertTrue(built.report.usedPromptTokens <= built.report.maxPromptTokens)
     }
 
+    /** ExtractionEngine sends a prompt that opens with a turn mark as it is, and wraps anything else in one more turn. */
+    @Test
+    fun aPlusPromptOpensWithItsSystemTurn() {
+        val built = ChatContextManager.buildPrompt("Hello", emptyList(), emptyList(), emptyList(), ModelCatalog.ID_GEMMA)
+        assertTrue(built.prompt.take(40), built.prompt.startsWith("<|turn>system\n"))
+    }
+
     @Test
     fun compactsOverflowingTurnsAndNeverExceedsPromptBudget() {
         val longHistory = (1..24).map { idx ->

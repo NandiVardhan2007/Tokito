@@ -41,6 +41,20 @@ object VoiceCatalog {
         }
     }
 
+    private val LANG_NAMES = mapOf(
+        VoiceLang.EN to Regex("(?i)english|angrezi|इंग्लिश|अंग्रेज़ी|अंग्रेजी|अंग्रेज़ी|ఇంగ్లీష్|ఇంగ్లీషు|ఇంగ్లిష్|ఆంగ్ల"),
+        VoiceLang.HI to Regex("(?i)hindi|हिंदी|हिन्दी|హిందీ|హింది"),
+        VoiceLang.TE to Regex("(?i)telugu|तेलुगु|तेलुगू|తెలుగు")
+    )
+    // Also as a Hindi or Telugu recognizer writes down the English words.
+    private val TALK = Regex("(?i)\\b(?:speak|talk|reply|respond|answer|switch|change|bolo|baat|jawab|matladu|cheppu)|स्पीक|टॉक|रिप्लाई|स्विच|चेंज|बोलो|बोलिए|बात कर|जवाब|बदल|స్పీక్|స్విచ్|మాట్లాడ|సమాధాన|జవాబ|మార్చ")
+
+    /** The language someone asks to go on in ("speak in English", "हिंदी में बात करो"), or null. Asking about a language is not that. */
+    fun askedLang(text: String): VoiceLang? {
+        if (text.trim().split(' ').size > 8 || !TALK.containsMatchIn(text)) return null
+        return LANG_NAMES.filterValues { it.containsMatchIn(text) }.keys.singleOrNull()
+    }
+
     /** The language to listen for: the app's language, or the phone's when that is Telugu or Hindi, else English. */
     fun listeningLang(context: Context): VoiceLang {
         val chosen = com.teamtokito.tokito.ui.AppLanguage.current(context)
