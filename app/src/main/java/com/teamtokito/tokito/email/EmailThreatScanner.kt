@@ -84,7 +84,7 @@ object EmailThreatScanner {
                 val core = senderReg.substringBefore('.')
                 Regex("\\b${Regex.escape(b)}\\b").containsMatchIn(nameLower) && core != b && core != b + "bank"
             }
-            if (brand != null && senderReg !in LinkScanner.trustedDomains) {
+            if (brand != null && !LinkScanner.isTrusted(senderDomain)) {
                 score += if (senderReg in freeMail) 45 else 35
                 reasons += Reason.of("mail_name_brand", brand, senderDomain)
             }

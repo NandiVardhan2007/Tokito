@@ -51,8 +51,27 @@ object LinkScanner {
         "paytm.com", "phonepe.com", "bhimupi.org.in", "npci.org.in",
         "onlinesbi.sbi", "sbi.co.in", "hdfcbank.com", "icicibank.com", "axisbank.com",
         "kotak.com", "irctc.co.in", "indiapost.gov.in", "uidai.gov.in", "incometax.gov.in",
-        "zoom.us", "meet.google.com", "maps.google.com", "netflix.com", "spotify.com"
+        "zoom.us", "meet.google.com", "maps.google.com", "netflix.com", "spotify.com",
+        // Companies whose messages people in India get every day, and their own short links. The link model knows mostly foreign
+        // pages and called many of these phishing. Add a name only when it is certain who owns it.
+        "uber.com", "rapido.bike", "olacabs.com", "nammayatri.in", "swiggy.com", "zomato.com", "zoma.to", "blinkit.com", "zeptonow.com",
+        "bigbasket.com", "jiomart.com", "ajio.com", "nykaa.com", "tatacliq.com", "croma.com", "snapdeal.com", "lenskart.com", "dominos.co.in",
+        "amzn.in", "amzn.to", "fkrt.it", "myntr.it", "pharmeasy.in", "1mg.com", "apollo247.com", "practo.com",
+        "delhivery.com", "bluedart.com", "dtdc.in", "dtdc.com", "ekartlogistics.com", "xpressbees.com", "shadowfax.in", "shiprocket.in", "shiprocket.co",
+        "hdfcbk.io", "sbicard.com", "pnbindia.in", "bankofbaroda.in", "canarabank.com", "unionbankofindia.co.in", "idfcfirstbank.com", "indusind.com",
+        "yesbank.in", "federalbank.co.in", "rblbank.com", "paytm.me", "phon.pe", "cred.club", "mobikwik.com", "bharatpe.com", "groww.in", "zerodha.com",
+        "upstox.com", "angelone.in", "licindia.in", "jio.com", "airtel.in", "myvi.in", "bsnl.co.in",
+        "makemytrip.com", "goibibo.com", "redbus.in", "ixigo.com", "abhibus.com", "cleartrip.com", "airindia.com", "goindigo.in", "akasaair.com",
+        "bookmyshow.com", "hotstar.com", "jiosaavn.com", "naukri.com", "internshala.com", "unstop.com", "truecaller.com",
+        "parivahan.gov.in", "passportindia.gov.in", "epfindia.gov.in", "digilocker.gov.in", "tgsouthernpower.org", "apspdcl.in",
+        "g.co", "ig.me", "fb.me", "fb.watch", "maps.app.goo.gl", "photos.app.goo.gl", "gpay.app.goo.gl"
     )
+
+    /** [host] and every domain above it: a.b.co.in, b.co.in, co.in. */
+    internal fun parents(host: String): Sequence<String> = generateSequence(host) { it.substringAfter('.', "") }.takeWhile { '.' in it }
+
+    /** A well-known company's own site. Only banks can register a name under bank.in, by order of the Reserve Bank of India. */
+    internal fun isTrusted(host: String): Boolean = host.endsWith(".bank.in") || parents(host).any { it in trustedDomains }
 
     /** Trusted sites where anyone can publish a page, so a trusted host name alone proves nothing. */
     internal val userContentHosts = setOf(
@@ -107,6 +126,7 @@ object LinkScanner {
         val reasons = mutableListOf<String>()
         var score = 0
         val trimmed = rawUrl.trim()
+        destination(trimmed)?.let { return scan(it) }
 
         // java.net.URI cannot parse a non-ASCII (IDN) host as a server authority, so convert
         // just the host to punycode first; the original string is still what we report.
@@ -176,8 +196,9 @@ object LinkScanner {
         // Trusted fast path — only if no hard red flag fired.
         val userContent = host in userContentHosts
         // A bank, payment or government site over plain http is never normal, so it is not waved through.
-        val plainHttpMoneySite = scheme == "http" && registrable.substringBefore('.') in moneyBrands
-        if (score == 0 && !userContent && !plainHttpMoneySite && (registrable in trustedDomains || host in trustedDomains)) {
+        val plainHttpMoneySite = scheme == "http" && (registrable.substringBefore('.') in moneyBrands || host.endsWith(".bank.in"))
+        val trusted = isTrusted(host)
+        if (score == 0 && !userContent && !plainHttpMoneySite && trusted) {
             return LinkVerdict(trimmed, host, 0, RiskLevel.SAFE, listOf(Reason.of("verified")))
         }
 
@@ -190,7 +211,7 @@ object LinkScanner {
         // Labels the site owner controls above the registrable domain (where brand names get buried).
         val subLabels = hostLabels.dropLast(regLabels.size)
 
-        val maybeTyposquat = registrable !in trustedDomains && registrable !in shortenerDomains
+        val maybeTyposquat = !trusted && registrable !in shortenerDomains
         for (brand in protectedBrands) {
             // Typosquat: paytrn.com, flipkert.com — close but not equal, and not the real domain.
             // Allowed distance scales with brand length so short brands (sbi, jio) don't
@@ -204,13 +225,13 @@ object LinkScanner {
                 break
             }
             // Brand glued into a longer name: secure-paytm-login.com.
-            if (coreLabel != brand && registrable !in trustedDomains && coreLabel.split('-').any { it == brand }) {
+            if (coreLabel != brand && !trusted && coreLabel.split('-').any { it == brand }) {
                 score += 40
                 reasons += Reason.of("brand_inside", brand, registrable)
                 break
             }
             // Subdomain abuse: paytm.secure-verify.xyz — brand name buried under a stranger's domain.
-            if (coreLabel != brand && subLabels.any { it == brand } && registrable !in trustedDomains) {
+            if (coreLabel != brand && subLabels.any { it == brand } && !trusted) {
                 // Shared platforms (github.io, netlify.app) let anyone pick a subdomain, so that stays a caution.
                 score += if (registrable in freeHostingDomains) 40 else 60
                 reasons += Reason.of("brand_in_addr", brand, registrable)
@@ -235,7 +256,7 @@ object LinkScanner {
         // A brand named in the path of someone else's site (evil.xyz/paypal/login).
         val pathLower = uri.path?.lowercase(Locale.ROOT).orEmpty()
         val brandInPath = protectedBrands.firstOrNull { it.length >= 5 && pathLower.contains("/$it") && coreLabel != it }
-        if (brandInPath != null && registrable !in trustedDomains) {
+        if (brandInPath != null && !trusted) {
             score += 15
             reasons += Reason.of("brand_in_path", brandInPath)
         }
@@ -247,7 +268,7 @@ object LinkScanner {
         }
 
         // Open redirect: the link bounces to another address given in the query.
-        if (Regex("[?&](url|redirect|redirect_uri|next|target|dest|goto|return)=https?(%3a|:)", RegexOption.IGNORE_CASE).containsMatchIn(trimmed) && registrable !in trustedDomains) {
+        if (Regex("[?&](url|redirect|redirect_uri|next|target|dest|goto|return)=https?(%3a|:)", RegexOption.IGNORE_CASE).containsMatchIn(trimmed) && !trusted) {
             score += 15
             reasons += Reason.of("forwards")
         }
@@ -289,7 +310,7 @@ object LinkScanner {
         }
 
         val credWord = credentialWords.firstOrNull { fullUrlLower.contains(it) }
-        if (credWord != null && (registrable !in trustedDomains || userContent)) {
+        if (credWord != null && (!trusted || userContent)) {
             score += if (userContent) 30 else 10
             reasons += if (userContent) Reason.of("anyone_publish", host)
             else Reason.of("login_unknown")
@@ -316,6 +337,11 @@ object LinkScanner {
         if (reasons.isEmpty()) reasons += Reason.of("no_signals")
         return LinkVerdict(trimmed, host, score, level, reasons)
     }
+
+    private val WRAPPED = Regex("""(?i)^https?://(?:lm?\.(?:instagram|facebook)\.com/[^?#]*\?(?:[^#]*&)?u|(?:www\.)?google\.(?:com|co\.in)/url\?(?:[^#]*&)?(?:q|url))=(https?(?::|%3a)[^&#]+)""")
+
+    /** Instagram, Facebook and Google pass links through themselves; the page behind is the one to judge. */
+    private fun destination(url: String): String? = WRAPPED.find(url)?.let { percentDecode(it.groupValues[1]) }
 
     private val looseHost = Regex("[A-Za-z0-9_-]+(?:\\.[A-Za-z0-9_-]+)+")
 
@@ -437,7 +463,7 @@ object LinkScanner {
     internal fun registrableDomain(host: String): String {
         val multiPartSuffixes = setOf(
             "co.in", "org.in", "gov.in", "ac.in", "net.in", "res.in", "nic.in", "edu.in",
-            "firm.in", "gen.in", "ind.in", "mil.in",
+            "firm.in", "gen.in", "ind.in", "mil.in", "bank.in",
             "co.uk", "org.uk", "ac.uk", "gov.uk", "me.uk", "ltd.uk", "plc.uk",
             "com.au", "net.au", "org.au", "edu.au", "gov.au",
             "co.jp", "ne.jp", "or.jp", "ac.jp", "go.jp",

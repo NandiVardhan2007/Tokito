@@ -24,7 +24,7 @@ public class PostActivity extends Activity {
             for (int i = 1; i <= count; i++) {
                 String body = text + " Ref " + i;
                 nm.notify(i, new Notification.Builder(this, "probe").setSmallIcon(android.R.drawable.ic_dialog_info)
-                        .setContentTitle(title + " " + i).setContentText(body)
+                        .setCategory(Notification.CATEGORY_MESSAGE).setContentTitle(title + " " + i).setContentText(body)
                         .setStyle(new Notification.BigTextStyle().bigText(body)).build());
                 try { Thread.sleep(delay); } catch (InterruptedException e) { break; }
             }

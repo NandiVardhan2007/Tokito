@@ -49,7 +49,7 @@ object Trace {
         mutex.withLock {
             val dao = dao(context)
             val items = dao.items()
-            val print = SyncCrypto.indicator("$source|$sender|$text")
+            val print = fingerprint(source, sender, text)
             val known = items.firstOrNull {
                 (it.fingerprint == print && at - it.seenAt < DAY) || isSameThing(source, found, it.source, it.sighting().indicators)
             }
@@ -63,6 +63,11 @@ object Trace {
             CampaignGraph.campaigns(dao.items().map { it.sighting() }, dao.rules().having(IGNORE)).firstOrNull { c -> c.sightings.any { it.id == id } }
         }
     }
+
+    fun fingerprint(source: String, sender: String, text: String) = SyncCrypto.indicator("$source|$sender|$text")
+
+    /** The user says this message was no scam: its number or site no longer links others to it. */
+    suspend fun unflag(context: Context, fingerprint: String) = dao(context).unflag(fingerprint)
 
     /** Tapping a link from a message, or sharing that message, is the same scam again and not one more message. */
     internal fun isSameThing(source: String, found: Set<Indicator>, knownSource: String, known: Set<Indicator>): Boolean = when (source) {

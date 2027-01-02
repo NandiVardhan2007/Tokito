@@ -38,7 +38,7 @@ Tokito/
 2. **Security Screening**:
    - URLs in notifications are scanned locally by `LinkScanner`; dangerous links trigger `LinkGuardNotifier`.
    - `PromptInjectionGuard` stops text that gives orders to an AI.
-   - `PhishModel` scores the wording (`msg.tflite`) and any link that looks clean to the rules (`url.tflite`). `trace/` then links scams that share a number, site or UPI ID.
+   - `PhishModel` scores the wording (`msg.bin`; what an app says by itself must score higher than what a person writes) and any link that looks clean to the rules (`url.tflite`). `trace/` then links scams that share a number, site or UPI ID.
 3. **Filtering & Extraction**:
    - `NotificationFilter` gates non-actionable messages before inference.
    - `LayaDecisionEngine` answers category, urgency and threat questions from example messages (compared by Model2Vec meaning) plus exact word cues, with conformal prediction sets. `LayaAccuracyTest` measures it on labelled messages.
@@ -76,6 +76,6 @@ Tokito/
 - `sync/` (phone) and `agent/` (laptop): pairing by QR, mDNS discovery (`_tokito._tcp`), XChaCha20-Poly1305 messages with Ed25519-signed envelopes,
   replay protection (nonce and timestamp), blocked domains written to the laptop's hosts file in the same request.
 - `security/Rbac.kt`, `AuditLog.kt`, `Privacy.kt`, `ThreatReview.kt`: roles, an audit trail of hashed targets, a switch that
-  keeps message text off the phone, and the false-positive review with trusted senders.
+  keeps message text off the phone, and the false-positive review with trusted and blocked senders and the messages a user marked as no scam.
 - `ml/` and `app/src/main/assets/models/phish/`: the two TFLite models, their training code and measured results.
 - `ui/AppLanguage.kt` and `ui/T.kt`: the language switch (English, Telugu, Hindi) and a string lookup that works anywhere.

@@ -1,26 +1,33 @@
 package com.teamtokito.tokito.ml
 
 import android.content.Context
+import com.teamtokito.tokito.security.LinkChecker
+import com.teamtokito.tokito.security.LinkScanner
+import com.teamtokito.tokito.trace.LinkKind
 import com.teamtokito.tokito.trace.TraceExtractor
 import org.json.JSONObject
 import org.tensorflow.lite.Interpreter
 import java.io.FileInputStream
+import java.nio.ByteBuffer
+import java.nio.ByteOrder
 import java.nio.channels.FileChannel
 import java.util.Locale
+import kotlin.math.exp
+import kotlin.math.ln
+import kotlin.math.sqrt
 
 /**
- * Hashed n-gram ids, identical to ml/features.py, so the TFLite models need no vocabulary file.
- * The unit test replays ml/out/golden.json to prove the two sides agree.
+ * Hashed pieces of text, identical to ml/features.py, so the models need no vocabulary file.
+ * PhishTokensTest replays what Python computed to prove the two sides agree.
  */
 object PhishTokens {
     const val URL_BUCKETS = 65536
     const val URL_LEN = 448
     const val CHAR_LEN = 160
-    const val MSG_BUCKETS = 16384
-    const val MSG_LEN = 384
+    const val MSG_BUCKETS = 1 shl 18
 
     private val WORD = Regex("[a-z0-9\\u0900-\\u097f\\u0c00-\\u0c7f]+")
-    private val DIGIT = Regex("[0-9]")
+    private val DIGIT = Regex("\\p{Nd}")
     private val SCHEME = Regex("^https?://")
 
     fun fnv1a(bytes: ByteArray): Long {
@@ -55,40 +62,68 @@ object PhishTokens {
     fun urlChars(url: String): IntArray =
         pad(address(url).removePrefix("www.").trimEnd('/').take(CHAR_LEN).map { if (it in '!'..'~') it.code - 32 else 95 }, CHAR_LEN)
 
-    fun msgIds(text: String): IntArray {
+    /** Words, word pairs, pieces of words, and where the message sends the reader. */
+    private fun messageTokens(text: String, popular: Set<String>): List<String> {
         // Digits become 0, so the model learns "a phone number", never one particular number.
-        val words = WORD.findAll(text.lowercase().take(600).replace(DIGIT, "0")).map { it.value }.toList()
-        // The "~" pieces of longer words let inflected Hindi and Telugu and misspelt lures still match.
-        val grams = words + (0 until maxOf(0, words.size - 1)).map { words[it] + " " + words[it + 1] } +
-            words.filter { it.length > 4 }.flatMap { w -> (0..w.length - 4).map { "~" + w.substring(it, it + 4) } }
-        return pad(grams.map { (fnv1a(it.toByteArray()) % MSG_BUCKETS + 1).toInt() }, MSG_LEN)
+        val words = WORD.findAll(text.lowercase(Locale.ROOT).take(600).replace(DIGIT, "0")).map { it.value }.toList()
+        // Pieces of words, so inflected Hindi and Telugu and misspelt lures still match.
+        val pieces = words.map { "<$it>" }.filter { it.length > 4 }.flatMap { w -> (0..w.length - 4).map { "~" + w.substring(it, it + 4) } }
+        return words + words.zipWithNext { a, b -> "$a $b" } + pieces + signs(text, popular)
+    }
+
+    private fun signs(text: String, popular: Set<String>): Set<String> =
+        TraceExtractor.links(text).mapTo(HashSet()) { linkKind(it, popular) } + TraceExtractor.indicators(text).mapNotNull {
+            when (it.kind) {
+                LinkKind.PHONE -> if (it.value.startsWith('1')) "@tollfree" else "@mobile"
+                LinkKind.UPI -> "@upi"
+                LinkKind.SITE -> null
+            }
+        }
+
+    private val OFFICIAL = listOf(".gov.in", ".nic.in", ".ac.in", ".edu.in")
+
+    private fun linkKind(link: String, popular: Set<String>): String {
+        val host = LinkScanner.normalizeHost(link.substringAfter("://").takeWhile { it !in "/?#" }.substringAfterLast('@').substringBefore(':'))
+        return when {
+            host in LinkScanner.userContentHosts -> "@anyone"
+            LinkScanner.isTrusted(host) -> "@known"
+            LinkScanner.parents(host).any { it in LinkScanner.shortenerDomains } -> "@anyone"
+            LinkScanner.parents(host).any { it in popular } || OFFICIAL.any(host::endsWith) -> "@known"
+            else -> "@stranger"
+        }
+    }
+
+    /** How often each piece of [text] occurs, by hashed number. */
+    fun messageCounts(text: String, popular: Set<String>): Map<Int, Int> =
+        messageTokens(text, popular).groupingBy { (fnv1a(it.toByteArray()) % MSG_BUCKETS).toInt() }.eachCount()
+}
+
+/** The scam message model: one weight per piece of a message. Trained by ml/train_msg.py, which writes [packed]: bias, scale, then a byte per piece. */
+class ScamWords(packed: ByteArray, private val popular: Set<String>) {
+    private val weights = packed.copyOfRange(8, packed.size)
+    private val bias: Float
+    private val scale: Float
+
+    init {
+        require(weights.size == PhishTokens.MSG_BUCKETS) { "Not a message model" }
+        ByteBuffer.wrap(packed).order(ByteOrder.LITTLE_ENDIAN).let { bias = it.getFloat(); scale = it.getFloat() }
+    }
+
+    /** From 0 to 1, how much [text] reads like a scam. */
+    fun score(text: String): Float {
+        var sum = 0.0
+        var squares = 0.0
+        for ((piece, n) in PhishTokens.messageCounts(text, popular)) {
+            val v = 1 + ln(n.toDouble())
+            sum += v * weights[piece]
+            squares += v * v
+        }
+        return if (squares == 0.0) 0f else (1 / (1 + exp(-(bias + scale * sum / sqrt(squares))))).toFloat()
     }
 }
 
-/**
- * A scam has to want something, and on a few harmless words ("2 new messages", a song title) the model only guesses. So it
- * is asked about a message only if that has a link, a phone number or UPI ID, asks for money or a code, or threatens.
- * Same rule as worth_judging in ml/features.py; PhishTokensTest checks that they agree.
- */
-object SecondSign {
-    private val NUMBER = Regex("""\p{Nd}(?:[\s-]?\p{Nd}){7,}""")
-    private val SECRET = Regex("""(?i)(?<![a-z])(?:otp|pin|cvv|password)(?![a-z])|ओटीपी|सीवीवी|पासवर्ड|(?<![\p{L}\p{M}])पिन(?![\p{L}\p{M}])|ఓటీపీ|ఓటిపి|సీవీవీ|పాస్\u200c?వర్డ్|(?<![\p{L}\p{M}])పిన్(?![\p{L}\p{M}])""")
-    private val MONEY = Regex("""(?i)₹|(?<![a-z])(?:rs|inr)(?![a-z])|रुपय|रुपए|(?<![\p{L}\p{M}])रु(?![\p{L}\p{M}])|पैसे|पैसा|फीस|फ़ीस|शुल्क|जुर्माना|డబ్బు|రూపాయ|(?<![\p{L}\p{M}])రూ(?![\p{L}\p{M}])|ఫీజు|రుసుము|జరిమానా""")
-    private val PAY = Regex("""(?i)(?<![a-z])(?:pay|send|transfer)(?![a-z])|भेज|भुगतान|जमा कर|ट्रांसफर|చెల్లించ|పంపం|పంపు|పంపించ|ట్రాన్స్\u200c?ఫర్""")
-    private val PAGE = Regex("""(?i)[a-z0-9-]\.[a-z]{2,}/\w""")
-    private val CODE = Regex("""(?i)(?<![a-z])(?:otp|pin|cvv|password|code)(?![a-z])""")
-    private val ASK = Regex("""(?i)(?<![a-z])(?<!not |never |n't |n’t )(?:pay|send|transfer|tell|share|give|enter|type|read|confirm|reply|scan|claim|redeem|invest|deposit|install|download|click|join|contact|call|message|earn|batao|bataye|bhej\w*|kamao|kamaye|cheppandi|cheppu|pampandi|pampu)(?![a-z])""")
-    private val THREAT = Regex("""(?i)(?<![a-z])(?:kyc|arrest|lottery|prize|bank details|(?:your|aapka|aapki|mee)(?![a-z]).{0,60}(?<![a-z])(?:block|blocked|suspended|deactivated|disconnected|band ho))(?![a-z])""")
-
-    fun enoughToJudge(text: String): Boolean =
-        TraceExtractor.links(text).isNotEmpty() || TraceExtractor.indicators(text).isNotEmpty() || NUMBER.containsMatchIn(text) || PAGE.containsMatchIn(text) ||
-            THREAT.containsMatchIn(text) || (ASK.containsMatchIn(text) && (MONEY.containsMatchIn(text) || CODE.containsMatchIn(text))) ||
-            // Hindi and Telugu, also mixed with English words
-            (text.any { it in '\u0900'..'\u097f' || it in '\u0c00'..'\u0c7f' } && (SECRET.containsMatchIn(text) || (MONEY.containsMatchIn(text) && PAY.containsMatchIn(text))))
-}
-
 /** The two on-device models: phishing URLs and scam messages. Both run in a few milliseconds at most. */
-class PhishModel private constructor(private val url: Interpreter, private val msg: Interpreter, val metrics: JSONObject) {
+class PhishModel private constructor(private val url: Interpreter, private val msg: ScamWords, val metrics: JSONObject) {
     // The converter may order the two inputs either way, so each is recognised by its length.
     private val lettersFirst = url.getInputTensor(0).shape()[1] == PhishTokens.CHAR_LEN
 
@@ -98,14 +133,7 @@ class PhishModel private constructor(private val url: Interpreter, private val m
         url.runForMultipleInputsOutputs(if (lettersFirst) arrayOf(letters, pieces) else arrayOf(pieces, letters), mapOf(0 to out))
         return out[0][0]
     }
-    /** 0 when [SecondSign] finds too little to judge. */
-    @Synchronized fun messageScore(t: String): Float = if (SecondSign.enoughToJudge(t)) run(msg, PhishTokens.msgIds(t)) else 0f
-
-    private fun run(i: Interpreter, ids: IntArray): Float {
-        val out = Array(1) { FloatArray(1) }
-        i.run(arrayOf(ids), out)
-        return out[0][0]
-    }
+    fun messageScore(t: String): Float = msg.score(t)
 
     /** Median milliseconds per call over [n] runs, measured here on this phone. */
     fun benchmark(n: Int = 200): Pair<Double, Double> {
@@ -121,6 +149,8 @@ class PhishModel private constructor(private val url: Interpreter, private val m
 
     val urlThreshold: Float get() = metrics.getJSONObject("url").getDouble("threshold").toFloat()
     val messageThreshold: Float get() = metrics.getJSONObject("message").getDouble("threshold").toFloat()
+    /** For what an app says by itself ("your rider is on the way"). Scams come from people, so this takes much more. */
+    val appThreshold: Float get() = metrics.getJSONObject("message").getDouble("threshold_app").toFloat()
 
     companion object {
         @Volatile private var instance: PhishModel? = null
@@ -133,7 +163,7 @@ class PhishModel private constructor(private val url: Interpreter, private val m
                 val opts = { Interpreter.Options().setNumThreads(1) }
                 PhishModel(
                     Interpreter(map(context, "models/phish/url.tflite"), opts()),
-                    Interpreter(map(context, "models/phish/msg.tflite"), opts()),
+                    ScamWords(context.assets.open("models/phish/msg.bin").use { it.readBytes() }, LinkChecker.popularSites(context)),
                     JSONObject(context.assets.open("models/phish/metrics.json").bufferedReader().readText())
                 )
             }.getOrNull()?.also { instance = it }

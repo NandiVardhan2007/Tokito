@@ -1,6 +1,6 @@
 """Puts a trained link model into the app: python use_url_model.py <folder with url.tflite and result.json>"""
 import json, shutil, sys
-from train_msg_torch import ASSETS, GOLDEN
+from train_msg import ASSETS, GOLDEN
 
 folder = sys.argv[1]
 result = json.load(open(f"{folder}/result.json", encoding="utf-8"))

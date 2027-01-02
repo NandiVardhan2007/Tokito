@@ -15,12 +15,13 @@ import androidx.core.content.ContextCompat
 import com.teamtokito.tokito.MainActivity
 import com.teamtokito.tokito.R
 import com.teamtokito.tokito.TokitoWidgetProvider
+import com.teamtokito.tokito.sync.SyncCrypto
 import com.teamtokito.tokito.trace.Campaign
 import com.teamtokito.tokito.ui.T
 
 /**
- * Heads-up alert for a message whose wording looks like a scam, in plain words, with Block, Ignore and Listen.
- * The message itself is never put in the alert or stored; only the kind of scam and the sender's name are shown.
+ * Heads-up alert for a message whose wording looks like a scam, in plain words, with Block, Not a scam and Listen.
+ * The message itself is never shown; only the kind of scam and the sender's name are.
  */
 object ScamTextNotifier {
     private const val TAG = "ScamTextNotifier"
@@ -28,18 +29,22 @@ object ScamTextNotifier {
 
     fun notificationId(senderKey: String) = ("scam" + senderKey).hashCode()
 
-    private fun action(context: Context, name: String, senderKey: String, spoken: String = ""): PendingIntent = PendingIntent.getBroadcast(
+    private fun action(context: Context, name: String, senderKey: String, spoken: String = "", extras: Intent.() -> Unit = {}): PendingIntent = PendingIntent.getBroadcast(
         context, (name + senderKey).hashCode(),
-        Intent(context, LinkAlertReceiver::class.java).setAction(name)
+        Intent(context, LinkAlertReceiver::class.java).setAction(name).apply(extras)
             .putExtra(LinkAlertReceiver.EXTRA_SENDER_KEY, senderKey).putExtra(LinkAlertReceiver.EXTRA_REASON, spoken),
         PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
     )
 
-    fun show(context: Context, senderKey: String, sender: String, kind: String) {
+    /** [text] goes along for "Not a scam" only when the user switched on saving wrong warnings. */
+    fun show(context: Context, senderKey: String, sender: String, kind: String, text: String, traceId: String, notifId: Int) {
         val body = T.s(R.string.nt_sm_body, kind)
         post(context, notificationId(senderKey), T.s(R.string.nt_sm_title, sender), body) {
             addAction(0, context.getString(R.string.sm_block), action(context, LinkAlertReceiver.SCAM_BLOCK, senderKey))
-            addAction(0, context.getString(R.string.lg_ignore), action(context, LinkAlertReceiver.SCAM_IGNORE, senderKey))
+            addAction(0, context.getString(R.string.sm_not_scam), action(context, LinkAlertReceiver.SCAM_FALSE, senderKey) {
+                putExtra(LinkAlertReceiver.EXTRA_INDICATOR, SyncCrypto.indicator(text)).putExtra(LinkAlertReceiver.EXTRA_TRACE, traceId).putExtra(LinkAlertReceiver.EXTRA_NOTIF, notifId)
+                if (ThreatReview.saves(context)) putExtra(LinkAlertReceiver.EXTRA_TEXT, text)
+            })
             addAction(0, context.getString(R.string.lg_listen), action(context, LinkAlertReceiver.SCAM_LISTEN, senderKey, body))
         }
     }

@@ -1,5 +1,6 @@
 package com.teamtokito.tokito.ui.screens
 
+import android.content.Intent
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -18,6 +19,7 @@ import com.teamtokito.tokito.ui.components.LargeTitleSubtitle
 import com.teamtokito.tokito.ui.components.LinkButton
 import com.teamtokito.tokito.ui.components.insetSection
 import com.teamtokito.tokito.ui.components.Space
+import com.teamtokito.tokito.ui.components.SquishSwitch
 import com.teamtokito.tokito.ui.theme.Pastel
 import com.teamtokito.tokito.ui.theme.Tokito
 import androidx.compose.foundation.Canvas
@@ -60,6 +62,9 @@ fun ProtectionScreen(onBack: () -> Unit) {
     val model = remember { PhishModel.get(context) }
     val flags = remember(tick) { ThreatReview.flags(context) }
     val trusted = remember(tick) { ThreatReview.trusted(context) }
+    val blocked = remember(tick) { ThreatReview.blocked(context) }
+    val saved = remember(tick) { if (Rbac.can(context, Permission.ViewPersonalData)) ThreatReview.saved(context) else emptyList() }
+    val saves = remember(tick) { ThreatReview.saves(context) }
     val canTrust = Rbac.can(context, Permission.ManageBlocklist)
     fun pct(x: Double) = "%.1f%%".format(x * 100)
     fun assetKb(path: String, fallback: Double): Double =
@@ -77,7 +82,7 @@ fun ProtectionScreen(onBack: () -> Unit) {
                 val trainedDate = m.optString("trained").ifBlank { model.metrics.optString("trained") }
                 val bySource = m.optJSONObject("by_source")
                 val sizeKb = assetKb(
-                    if (key == "url") "models/phish/url.tflite" else "models/phish/msg.tflite",
+                    if (key == "url") "models/phish/url.tflite" else "models/phish/msg.bin",
                     m.getDouble("model_kb")
                 )
                 val footer = if (key == "url") {
@@ -150,6 +155,38 @@ fun ProtectionScreen(onBack: () -> Unit) {
                         trailing = { if (canTrust) LinkButton(text = context.getString(R.string.pr_untrust), onClick = { ThreatReview.untrust(context, key); tick++ }) }
                     )
                 }
+            }
+        }
+        insetSection("blocked", header = context.getString(R.string.pr_blocked_h), footer = context.getString(R.string.pr_blocked_f)) {
+            if (blocked.isEmpty()) row("none") { InsetRow(title = context.getString(R.string.ds_history_none)) }
+            blocked.forEach { key ->
+                row("b-$key") {
+                    InsetRow(
+                        title = key.substringAfter('|').ifBlank { key.substringBefore('|') },
+                        subtitle = key.substringBefore('|'),
+                        icon = AppleSymbols.ShieldAlert, iconTint = colors.warning,
+                        trailing = { if (canTrust) LinkButton(text = context.getString(R.string.dns_unblock), onClick = { ThreatReview.unblockSender(context, key); tick++ }) }
+                    )
+                }
+            }
+        }
+        insetSection("saved", header = context.getString(R.string.pr_saved_h), footer = context.getString(R.string.pr_saved_f)) {
+            row("switch") {
+                InsetRow(title = context.getString(R.string.pr_saved_on), trailing = {
+                    SquishSwitch(checked = saves, enabled = canTrust, onCheckedChange = { ThreatReview.setSaves(context, it); tick++ })
+                })
+            }
+            saved.forEach { text ->
+                row("s-$text") {
+                    InsetRow(title = text, trailing = { LinkButton(text = context.getString(R.string.c_delete), onClick = { ThreatReview.deleteSaved(context, text); tick++ }) })
+                }
+            }
+            if (saved.isNotEmpty()) row("share") {
+                InsetRow(title = context.getString(R.string.pr_saved_share, saved.size), icon = AppleSymbols.Paperplane, onClick = {
+                    // The lines of ml's test list: "ok", a tab, the message.
+                    val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, saved.joinToString("\n") { "ok\t$it" })
+                    context.startActivity(Intent.createChooser(send, null))
+                })
             }
         }
     }

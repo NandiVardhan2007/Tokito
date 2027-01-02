@@ -60,13 +60,38 @@ class NotificationCapturePipelineTest {
     }
 
     @Test
+    fun aRideUpdateIsTheAppSpeakingAndAChatIsAPerson() {
+        val isConversation = com.teamtokito.tokito.services.NotificationCaptureService.Companion::isConversation
+        assertTrue("chat", isConversation("msg", null))
+        assertTrue("mail", isConversation("email", "android.app.Notification\$BigTextStyle"))
+        assertTrue("chat without a category", isConversation(null, "android.app.Notification\$MessagingStyle"))
+        for (c in listOf(null, "social", "promo", "status", "transport", "recommendation")) assertFalse("$c", isConversation(c, "android.app.Notification\$BigTextStyle"))
+    }
+
+    @Test
+    fun aWrongWarningForgivesTheMessageAndNotTheSender() {
+        val review = com.teamtokito.tokito.security.ThreatReview
+        fun state() = org.json.JSONObject("""{"flags":[{"key":"app|ravi","ind":"aa"},{"key":"app|ravi","ind":"bb"}]}""")
+        val quiet = review.withFalseAlarm(state(), "aa", null)
+        assertEquals(1, quiet.getJSONArray("flags").length())
+        assertTrue(review.contains(quiet, "fine", "aa"))
+        assertFalse("the sender is not trusted", review.contains(quiet, "trusted", "app|ravi"))
+        assertFalse("nothing is saved without consent", quiet.has("saved"))
+        val saving = review.withFalseAlarm(review.withFalseAlarm(state(), "aa", "Call 98765 43210\nat ९ pm"), "aa", "Call 98765 43210\nat ९ pm")
+        assertEquals("""["Call 00000 00000 at 0 pm"]""", saving.getJSONArray("saved").toString())
+        assertEquals(1, saving.getJSONArray("fine").length())
+        assertEquals(0, review.without(saving, "saved", "Call 00000 00000 at 0 pm").getJSONArray("saved").length())
+    }
+
+    @Test
     fun aDetectedScamIsBlockedOrIgnoredFromTheAlertButtons() {
         val key = com.teamtokito.tokito.security.ThreatReview.senderKey("com.whatsapp", "  +91 98765 43210 ")
         assertEquals("com.whatsapp|+91 98765 43210", key)
         val ignored = com.teamtokito.tokito.security.ThreatReview.withTrust(org.json.JSONObject(), key)
-        assertTrue("Ignore trusts the sender", com.teamtokito.tokito.security.ThreatReview.contains(ignored, "trusted", key))
+        assertTrue("Trust trusts the sender", com.teamtokito.tokito.security.ThreatReview.contains(ignored, "trusted", key))
         val blocked = com.teamtokito.tokito.security.ThreatReview.withBlock(ignored, key)
         assertTrue("Block marks the sender", com.teamtokito.tokito.security.ThreatReview.contains(blocked, "blocked", key))
         assertFalse("Block overrides a trust", com.teamtokito.tokito.security.ThreatReview.contains(blocked, "trusted", key))
+        assertFalse("Trust lifts a block", com.teamtokito.tokito.security.ThreatReview.contains(com.teamtokito.tokito.security.ThreatReview.withTrust(blocked, key), "blocked", key))
     }
 }

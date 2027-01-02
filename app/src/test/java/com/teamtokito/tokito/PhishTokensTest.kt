@@ -1,12 +1,12 @@
 package com.teamtokito.tokito
 
 import com.teamtokito.tokito.ml.PhishTokens
-import com.teamtokito.tokito.ml.SecondSign
 import org.json.JSONObject
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import kotlin.math.abs
 
 /** The app's tokenizer must produce exactly the ids the Python training code produced (ml/out/golden.json). */
 class PhishTokensTest {
@@ -24,11 +24,13 @@ class PhishTokensTest {
 
     @Test fun urlIdsMatchTraining() = check("url", tokenize = PhishTokens::urlIds)
     @Test fun urlLettersMatchTraining() = check("url", "chars", PhishTokens::urlChars)
-    @Test fun messageIdsMatchTraining() = check("message", tokenize = PhishTokens::msgIds)
-
-    @Test fun theSameMessagesAreJudgedAsInTraining() {
-        val items = golden.getJSONArray("judged").let { a -> (0 until a.length()).map { a.getJSONObject(it) } }
-        assertEquals(emptyList<String>(), items.filter { SecondSign.enoughToJudge(it.getString("text")) != it.getBoolean("judged") }.map { it.getString("text") })
-        assertTrue(items.any { it.getBoolean("judged") } && items.any { !it.getBoolean("judged") })
+    @Test fun messagesScoreAsInTraining() {
+        val items = golden.getJSONArray("message").let { a -> (0 until a.length()).map { a.getJSONObject(it) } }
+        assertTrue(items.size > 1000)
+        assertEquals(emptyList<String>(), items.filter { o ->
+            val text = o.getString("text")
+            PhishTokens.messageCounts(text, ScamWordsTest.popular).entries.sumOf { it.key.toLong() * it.value } != o.getLong("pieces") ||
+                abs(ScamWordsTest.model.score(text) - o.getDouble("prob")) > 1e-4
+        }.map { it.getString("text") })
     }
 }

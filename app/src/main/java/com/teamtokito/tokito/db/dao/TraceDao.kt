@@ -35,6 +35,9 @@ interface TraceDao {
     @Query("DELETE FROM trace_items WHERE seenAt < :flaggedBefore OR (flagged = 0 AND seenAt < :otherBefore)")
     suspend fun prune(flaggedBefore: Long, otherBefore: Long)
 
+    @Query("UPDATE trace_items SET flagged = 0, score = 0 WHERE fingerprint = :fingerprint")
+    suspend fun unflag(fingerprint: String)
+
     @Query("DELETE FROM trace_items WHERE source = :source")
     suspend fun deleteSource(source: String)
 

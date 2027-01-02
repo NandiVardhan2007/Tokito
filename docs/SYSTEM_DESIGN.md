@@ -59,7 +59,7 @@ flowchart TB
     end
     subgraph Judge["Judging: small and always ready"]
         LC[LinkChecker<br/>rules, list, url.tflite]
-        PM[PhishModel<br/>msg.tflite]
+        PM[PhishModel<br/>msg.bin]
         PIG[PromptInjectionGuard]
         TR[Trace<br/>campaign graph]
     end
@@ -163,7 +163,7 @@ flowchart LR
 | Find tasks, chat, pick tools | Qwen3.5-0.8B, [trained by us](https://huggingface.co/nandivardhandev/tokito-qwen3.5-0.8b), mixed 4/8-bit | 487 MB | Downloaded |
 | Chat on strong phones, optional. Ours still finds the tasks, because Gemma invents more of them. | Gemma 4 E2B ("Plus") | 2.5 GB | Downloaded |
 | Phishing links | Our own, letters and hashed pieces | 4.9 MB | In the app |
-| Scam wording | Our own | 1 MB | In the app |
+| Scam wording | Our own, one weight per word, word pair and piece | 0.3 MB | In the app |
 | Category and urgency | Model2Vec with LAYA | 4 MB | In the app |
 | English and Hindi speech | Supertonic 3 | 145 MB | Downloaded |
 | Telugu speech | Piper te_IN-google | 77 MB | Downloaded |

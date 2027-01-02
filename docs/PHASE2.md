@@ -2,14 +2,14 @@
 
 | Req | What | Where | How to see it |
 |---|---|---|---|
-| R1 | Notification listener scans SMS/WhatsApp text for scam links and wording | `services/NotificationCaptureService.kt` | Send a test message with a bad link; an alert appears with **Block / Ignore / Listen** |
+| R1 | Notification listener scans SMS/WhatsApp text for scam links and wording | `services/NotificationCaptureService.kt` | Send a test message with a bad link; an alert appears with **Block / Not a scam / Listen** (a bad link: Ignore instead of Not a scam) |
 | R1 | Links opened from any app are checked first | `security/LinkGuardActivity.kt` (Tokito as the link opener, Settings > Links), and `net/DnsGuardService.kt`: a DNS-only local VPN (Settings > Web protection for all apps) that makes known phishing hosts and your blocked domains fail to resolve in every app and browser | Open a test phishing link from any app; with the VPN on, `ping` a blocked domain: "unknown host" |
 | R1 | Alerts in plain words, with Block / Ignore | `security/LinkGuardNotifier.kt`, `LinkAlertReceiver.kt` | Notification buttons; the warning screen has Block this site and Listen |
 | R1 | Nothing leaves the phone while scanning | link, QR and message checks use no network code | Turn on airplane mode and open a phishing link: the full verdict still appears (checked on the emulator). The only network use is the web protection passing ordinary lookups on to your normal DNS server |
 | R2 | Local models for URLs and messages | `ml/` (training), `app/src/main/assets/models/phish/*.tflite`, `ml/PhishModel.kt` | Settings > Scam protection model |
 | R2 | Measured accuracy | `ml/out/metrics.json`, shown in the app | See the table below; retrain with `ml/README.md` |
 | R2 | Size and speed | models are 0.5 MB and 1.0 MB; the app times them on the phone | Settings > Scam protection model > Run speed test |
-| R2 | False-positive review and trusted senders | `security/ThreatReview.kt`, `ui/screens/ProtectionScreen.kt` | Same screen: Flagged alerts > Trust sender |
+| R2 | False-positive review and trusted senders | `security/ThreatReview.kt`, `ui/screens/ProtectionScreen.kt` | Same screen: Flagged alerts > Trust sender, Blocked senders > Unblock, Wrong warnings |
 | R3 | Phone and laptop agent sync blocked domains over the local network, encrypted | `agent/`, `sync/ThreatSync.kt` | `scripts/start.sh`, scan the QR with ScanGuard, then Settings > Device sync |
 | R3 | Laptop blocks the domain in its hosts file within 10 s | `agent/src/blocker.js` | Block on the phone; check the hosts file (the agent applies it in the same request) |
 | R3 | Sync history on both devices | phone: Device sync screen; laptop: `http://<laptop>:8443/` | |

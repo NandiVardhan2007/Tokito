@@ -285,6 +285,7 @@ class MainActivity : FragmentActivity() {
                                 db.reminderDao().getUpcoming(0L).forEach { ReminderScheduler.cancel(context, it.taskId) }
                                 db.reminderDao().deleteAll()
                                 db.taskDao().deleteAllTasks()
+                                com.teamtokito.tokito.security.ThreatReview.clearSaved(context)
                                 db.memoryDao().deleteAllMemories()
                                 com.teamtokito.tokito.trace.Trace.clear(context)
                             }

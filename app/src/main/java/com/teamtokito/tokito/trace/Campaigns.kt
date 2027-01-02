@@ -60,7 +60,7 @@ object TraceExtractor {
             return if (path.isEmpty()) null else "$host/$path"
         }
         if (domain in LinkScanner.freeHostingDomains) return host
-        return if (host in LinkScanner.trustedDomains || domain in LinkScanner.trustedDomains) null else domain
+        return if (LinkScanner.isTrusted(host)) null else domain
     }
 }
 

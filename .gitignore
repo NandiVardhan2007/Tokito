@@ -51,6 +51,7 @@ local.properties
 # Shipped inside the app (LinkGuard phishing list); CI and release builds need it from git.
 !app/src/main/assets/security/threat-hosts.bin
 !app/src/main/assets/models/m2v/m2v_weights.bin
+!app/src/main/assets/models/phish/msg.bin
 *.cact
 *.tflite
 *.onnx

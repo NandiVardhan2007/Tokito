@@ -16,11 +16,11 @@ Tokito is designed around local-first processing: notifications, documents, and 
 - **Local URL Hygiene (`LinkScanner.kt`)**:
   - Runs offline at 0 ms network latency: detects `@` userinfo tricks, raw IP hosts, punycode/IDN homographs, Levenshtein brand typosquatting, and `upi://collect` requests, brand names glued into longer domains, and sign-in pages hosted on open publishing sites.
 - **Offline threat list (`ThreatHostList.kt`)**:
-  - A snapshot of known phishing hosts (Phishing.Database, 401,093 hosts, January 2027) ships in `assets/security/threat-hosts.bin` as sorted 8-byte SHA-256 prefixes and is checked with a binary search. No link is ever sent to any server. Rebuild it with `node scripts/build-threat-hosts.js <list.txt>`; it is a snapshot, so the heuristics above still judge every link alone.
+  - A snapshot of known phishing hosts (Phishing.Database, 401,093 hosts, January 2027) ships in `assets/security/threat-hosts.bin` as sorted 8-byte SHA-256 prefixes and is checked with a binary search. No link is ever sent to any server. Rebuild it with `node scripts/build-threat-hosts.js <list.txt>`; it is a snapshot, so the heuristics above still judge every link alone. Well-known companies (`LinkScanner.isTrusted`, which includes every bank under `bank.in`) are never treated as listed: the public list holds `l.instagram.com`, which every link in Instagram passes through.
 - **Prompt Injection & Scam Vectors**:
   - `PromptInjectionGuard` looks for text that gives orders to an AI in captured notifications and mail before LLM extraction. It does not yet screen email bodies, chat input or documents.
   - `EmailThreatScanner` scores each inbox message (failed SPF/DKIM/DMARC, forged display names, links whose text and target differ, dangerous links, scam wording) and `EmailThreatNotifier` alerts on likely phishing. Only inbox mail is judged.
-  - `PhishModel` scores incoming text with the trained message model (`msg.tflite`).
+  - `PhishModel` scores incoming text with the trained message model (`msg.bin`). Chat, SMS and mail notifications are flagged from a score of 0.75; what an app says by itself only from 0.9, so a scam shown by an app that does not mark its messages as messages can be missed.
 
 ## Zero-Knowledge Encrypted Backup (`BackupCrypto.kt`)
 

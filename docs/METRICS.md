@@ -19,7 +19,7 @@ Measured earlier on the same phone, app 1.3.8 debug build, December 2026:
 | What | Result | How |
 |---|---|---|
 | Scam wording to alert | **272 ms** median (228 to 288, n = 10) | [Log](evidence/a1-scam-alert-latency.txt) |
-| Judging one message | **0.30 ms** median | [In-app speed test](evidence/a4-speed-test.txt). The message model has been replaced since; same design and size. |
+| Judging one message | **0.30 ms** median | [In-app speed test](evidence/a4-speed-test.txt). The message model has been replaced since by a smaller, simpler one, which has not been timed on a phone. |
 | Judging one link | 0.26 ms median | Same test, with the **previous** link model. The current one is ten times larger and has not been timed on a phone. |
 
 ## The language model
@@ -48,10 +48,16 @@ Plus misses nothing but makes tasks out of ordinary messages, so ours reads mess
 | Phishing links warned about, whole check | 96.7% | 2,351 links, offline list two weeks old |
 | ... of those not on that list | 86.3% | |
 | Safe pages warned about by mistake | 1.7% of crawled pages, 0.5% of home pages | 12,000 pages |
-| Scam messages caught | 89.2%, with 0.2% false alarms | 12,374 real messages |
-| ... real Indian messages only | 46.7%, with 0.3% false alarms | 1,909 messages, only 15 of them scams |
-| Ordinary app alerts called a scam (likes, songs, updates, offers) | 0 of 146; the model before: 33 | Written by us, never trained on. It caught 25 of 30 scams there; before: 23 |
+| Scam messages caught | 74.8%, with 0.24% false alarms; the model before: 70%, with 0.2% | 9,692 real messages, mostly foreign |
+| ... real Indian messages only | 7 of 14, with 0.5% false alarms; before: 6 of 14, with 0.2% | 1,811 messages |
+| ... Indian messages by an author left out of training | 83.3%, with 6.2% false alarms | 1,193 messages written by a language model, some with doubtful labels |
+| Ordinary alerts called a scam (rides, deliveries, banks, codes, likes, friends) | 4 of 451 if a person had sent them, 0 if an app did; the model before: 37 | Written for the test, never trained on. It caught 91 of 130 scams there; before: 72 |
+| ... of those, the part written by someone who had not seen the training messages | 2 of 200, and 62 of 100 scams caught; before: 24, and 47 | |
+| Real links in Indian SMS that the link model doubts | 53 of 428; before: 59 | Nearly all are advertisers' short links. They show a caution when opened, never an alert |
+| Our language model as a second opinion where the scam model is unsure (score 0.7 to 0.97) | Not used: it agreed with only 25 of 45 right warnings, and a second prompt called everything a scam | 60 messages; Plus not tested |
 | Everyday messages that wake the language model | 17.0% | 8,730 real messages |
+
+Earlier versions of this page said 89.2% of real scam messages were caught. That was too high: the public set held hundreds of copies of one scam with a different ending, and each counted. They are now counted once, for both models above.
 
 ## Voices
 

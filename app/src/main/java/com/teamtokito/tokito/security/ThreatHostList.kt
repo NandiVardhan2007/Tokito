@@ -37,10 +37,14 @@ object ThreatHostList {
         hashes = ByteBuffer.wrap(bytes, 8, count * 8).asLongBuffer()
     }
 
-    /** The listed host that [host] matches (itself or a parent domain), or null. */
+    /**
+     * The listed host that [host] matches (itself or a parent domain), or null. Well-known companies are never listed:
+     * the public list holds l.instagram.com, which every link in Instagram passes through, because scam links do too.
+     */
     fun listedAs(host: String): String? {
         val table = hashes ?: return null
         var candidate = host.lowercase().trimEnd('.')
+        if (LinkScanner.isTrusted(candidate)) return null
         while (candidate.count { it == '.' } >= 1) {
             if (contains(table, candidate)) return candidate
             candidate = candidate.substringAfter('.')

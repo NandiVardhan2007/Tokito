@@ -11,7 +11,7 @@
 
 <p align="center">
   <a href="https://github.com/NandiVardhan2007/Tokito/releases/latest">
-    <img src="https://img.shields.io/badge/release-v1.5.4-9C8CFF?style=flat-square" alt="Release v1.5.4" />
+    <img src="https://img.shields.io/badge/release-v1.5.5-9C8CFF?style=flat-square" alt="Release v1.5.5" />
   </a>
   <img src="https://img.shields.io/badge/Android-API%2026%2B-5B5BFF?style=flat-square" alt="Android API 26+" />
   <img src="https://img.shields.io/badge/AI-100%25%20On--Device-140C14?style=flat-square" alt="100% On-Device AI" />
@@ -39,7 +39,7 @@ Get the latest signed release APK and its SHA-256 checksum from the [GitHub Rele
   - `LinkScanner` checks URLs and `upi://` payment links locally for homographs, `@` userinfo tricks, raw IP hosts, brand typosquatting, and suspicious collect requests.
   - `ThreatHostList` runs a binary search against a bundled offline snapshot of 401,093 known phishing hosts (`threat-hosts.bin`) without sending any URL to a server.
   - `PromptInjectionGuard` keeps text that gives orders to an AI away from the language model.
-  - `PhishModel` scores messages (`msg.tflite`) and links (`url.tflite`) with two models trained for this app; see [ml/README.md](ml/README.md).
+  - `PhishModel` scores messages (`msg.bin`) and links (`url.tflite`) with two models trained for this app; see [ml/README.md](ml/README.md).
   - **Tokito Trace** groups scams that reuse a phone number, site or UPI ID into one campaign, with the evidence and one block action. It keeps numbers, sites and times, never the message text.
   - `EmailThreatScanner` scores inbox messages for failed SPF/DKIM/DMARC, forged sender names, mismatched links, and scam phrasing.
 - **Hardware-Sealed Identity Vault & Autofill** — Scans ID documents (images and PDFs) using ML Kit OCR and `IdParser` (including Verhoeff checksum validation for Aadhaar), encrypts them with Google Tink (`AES256_GCM` + Android Keystore), and gates `TokitoAutofillService` and sensitive screens behind `BiometricPrompt` + `FLAG_SECURE`.
@@ -57,7 +57,7 @@ All inference runs locally on the device.
 |---|---|---|---|
 | Local Language Model | Qwen3.5-0.8B, [trained by us](https://huggingface.co/nandivardhandev/tokito-qwen3.5-0.8b) for English, Hindi and Telugu messages (LiteRT-LM) | 487 MB, downloaded | Task extraction & offline chat |
 | Semantic Embeddings | `Model2Vec` (`m2v_weights.bin`, `m2v_vocab.txt`) | ~3.8 MB | Decision engine |
-| Scam message model | `phish/msg.tflite` | 1.0 MB | Scores message wording (English, Hindi, Telugu) |
+| Scam message model | `phish/msg.bin` | 0.3 MB | Scores message wording (English, Hindi, Telugu) |
 | Phishing link model | `phish/url.tflite` | 4.8 MB | Scores links the rules and list pass |
 | Offline Phishing List | `threat-hosts.bin` (sorted SHA-256 prefixes) | ~3.0 MB | Instant offline host lookup |
 | Document & Camera OCR | Google ML Kit Text Recognition | Bundled | ID parsing & visual queries |
@@ -218,7 +218,7 @@ flowchart LR
   subgraph Phone
     N[Notification listener] --> S[Link, message and model checks]
     L[LinkGuard / ScanGuard] --> S
-    S --> A[Alert: Block, Ignore, Listen]
+    S --> A[Alert: Block, Not a scam, Listen]
     A --> B[Blocklist items]
     R[Roles + audit log] -.guards.-> B
   end

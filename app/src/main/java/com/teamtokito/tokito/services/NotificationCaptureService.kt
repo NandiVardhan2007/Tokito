@@ -69,10 +69,11 @@ class NotificationCaptureService : NotificationListenerService() {
         val text = (extras.getCharSequence(Notification.EXTRA_BIG_TEXT)
             ?: extras.getCharSequence(Notification.EXTRA_TEXT))?.toString()?.trim()
         if (text.isNullOrBlank()) return
+        val fromPerson = packageName == android.provider.Telephony.Sms.getDefaultSmsPackage(this) || isConversation(notification.category, extras.getString(Notification.EXTRA_TEMPLATE))
 
         serviceScope.launch {
             try {
-                processNotification(sbn.key, packageName, title, text, sbn.postTime)
+                processNotification(sbn.key, packageName, title, text, sbn.postTime, fromPerson)
             } catch (t: Throwable) {
                 Log.e(TAG, "Capture failed for $packageName: ${t.message}", t)
             }
@@ -84,7 +85,8 @@ class NotificationCaptureService : NotificationListenerService() {
         packageName: String,
         title: String,
         text: String,
-        postTime: Long
+        postTime: Long,
+        fromPerson: Boolean
     ) {
         val app = application as TokitoApp
 
@@ -146,9 +148,9 @@ class NotificationCaptureService : NotificationListenerService() {
         }
 
         // The wording check: the trained message model.
-        val phishModel = if (trustedSender) null else com.teamtokito.tokito.ml.PhishModel.get(applicationContext)
+        val phishModel = if (trustedSender || com.teamtokito.tokito.security.ThreatReview.isFine(applicationContext, com.teamtokito.tokito.sync.SyncCrypto.indicator(text))) null else com.teamtokito.tokito.ml.PhishModel.get(applicationContext)
         val modelScore = phishModel?.messageScore(text) ?: 0f
-        val modelFlag = phishModel != null && modelScore >= phishModel.messageThreshold
+        val modelFlag = phishModel != null && modelScore >= (if (fromPerson) phishModel.messageThreshold else phishModel.appThreshold)
 
         // Trace: which campaign does this belong to? Before the firewall below, which can end processing early.
         val campaign = if (trustedSender) null else {
@@ -182,7 +184,8 @@ class NotificationCaptureService : NotificationListenerService() {
                 System.currentTimeMillis(), senderKey, title.ifBlank { packageName }, "message", com.teamtokito.tokito.sync.SyncCrypto.indicator(text), (modelScore * 100).toInt()))
             com.teamtokito.tokito.security.AuditLog.record(applicationContext, "threat.text", "flagged", com.teamtokito.tokito.sync.SyncCrypto.indicator(text))
             // The campaign alert already covers this message.
-            if (campaign == null) com.teamtokito.tokito.security.ScamTextNotifier.show(applicationContext, senderKey, title.ifBlank { packageName }, humanCategory)
+            if (campaign == null) com.teamtokito.tokito.security.ScamTextNotifier.show(applicationContext, senderKey, title.ifBlank { packageName }, humanCategory,
+                text, Trace.fingerprint(packageName, title, text), notifId.toInt())
             Log.i(TAG, "scam alert shown ${System.currentTimeMillis() - postTime} ms after the notification was posted")
             app.database.taskDao().insertTask(
                 Task(
@@ -190,7 +193,7 @@ class NotificationCaptureService : NotificationListenerService() {
                     description = "Likely scam message in a notification from $packageName.\nScam score: ${(modelScore * 100).toInt()}%\nDo NOT send money or click unverified links.\n\nIndicator: #${com.teamtokito.tokito.sync.SyncCrypto.indicator(text)} (the message itself is not kept)",
                     status = "pending",
                     priority = 2,
-                    sourceType = "cyber_sentinel",
+                    sourceType = SCAM_TASK,
                     sourceId = notifId.toInt()
                 )
             )
@@ -287,6 +290,11 @@ class NotificationCaptureService : NotificationListenerService() {
 
     internal companion object {
         private const val TAG = "TokitoCapture"
+        const val SCAM_TASK = "cyber_sentinel"
+
+        /** A message someone wrote: chat, SMS and mail apps mark these for Android. Everything else is the app speaking for itself. */
+        fun isConversation(category: String?, template: String?): Boolean =
+            category == Notification.CATEGORY_MESSAGE || category == Notification.CATEGORY_EMAIL || template?.endsWith("MessagingStyle") == true
 
         /** A music player, download or background service: a status, not a message from anyone. */
         fun isStatus(category: String?, template: String?, hasMediaSession: Boolean): Boolean =
