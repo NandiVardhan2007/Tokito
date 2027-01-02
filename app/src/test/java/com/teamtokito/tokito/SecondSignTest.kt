@@ -4,7 +4,7 @@ import com.teamtokito.tokito.ml.SecondSign
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
-/** Hindi and Telugu messages reach the model only with a link, a number, or a request for money or a code. */
+/** Messages reach the model only with a link, a number, a threat, or a request for money or a code. */
 class SecondSignTest {
     @Test fun everydayMessagesAreNotJudged() = assertEquals(emptyList<String>(), listOf(
         "कल मिलते हैं", "आज दफ्तर नहीं आऊँगा, तबीयत ठीक नहीं है", "दूध और सब्ज़ी ले आना", "कल शाम 6 बजे मिलते हैं, ठीक है?", "फोटो भेज दो",
@@ -17,7 +17,13 @@ class SecondSignTest {
         "వెంటనే OTP చెప్పండి", "వెంటనే డబ్బు పంపండి", "క్లియరెన్స్ ఫీజు చెల్లించండి", "వెంటనే 9000000017 కు కాల్ చేయండి"
     ).filterNot(SecondSign::enoughToJudge))
 
-    @Test fun englishIsAlwaysJudged() = assertEquals(emptyList<String>(), listOf(
-        "Your account will be blocked today", "Aapka khata band ho jayega", "Dear customer, your SBI खाता is blocked", ""
+    @Test fun appAlertsAndSongsAreNotJudged() = assertEquals(emptyList<String>(), listOf(
+        "You have 2+ likes", "You have 2 new likes", "1 new message", "Taylor Swift", "Call Me Maybe", "Money, Money, Money - ABBA", "New login to Instagram from Chrome on Windows",
+        "482913 is your WhatsApp login code", "Your code is 482913. Don't share it", "Anil paid you ₹1,405", "Flat ₹125 OFF on your next order!", "5 apps updated", "❤️", ""
+    ).filter(SecondSign::enoughToJudge))
+
+    @Test fun threatsAndRequestsAreJudged() = assertEquals(emptyList<String>(), listOf(
+        "Your account will be blocked today", "Aapka khata band ho jayega", "Dear customer, your SBI खाता is blocked", "Please tell me the OTP", "Otp batao jaldi",
+        "You have won Rs 25,00,000. Send your details to claim", "Update your address: goo.gs/tqjuu"
     ).filterNot(SecondSign::enoughToJudge))
 }

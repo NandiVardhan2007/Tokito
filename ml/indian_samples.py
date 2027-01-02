@@ -10,6 +10,10 @@ LURE_TLDS = [".in", ".xyz", ".top", ".co", ".online", ".site", ".info", ".com"]
 REAL_SITES = ["https://www.amazon.in/orders/", "https://meet.google.com/", "https://docs.google.com/document/", "https://www.onlinesbi.sbi/",
               "https://uidai.gov.in/", "https://www.flipkart.com/track/", "https://netbanking.hdfcbank.com/", "https://www.tgsouthernpower.org/"]
 APPS = ["Swiggy", "Zomato", "Amazon", "Flipkart", "Ola", "Uber", "BookMyShow"]
+SOCIAL = ["Instagram", "Facebook", "Snapchat", "WhatsApp", "LinkedIn", "Telegram", "YouTube", "X", "Threads", "ShareChat"]
+HANDLES = ["the.real.arun", "pooja_writes", "vikram__k", "nisha.art", "team_falcon", "foodie.hyd", "gym.with.raj", "swathi", "imran_shots", "college_memes"]
+TUNES = ["Shreya Ghoshal", "Tum Hi Ho", "Butta Bomma", "Coldplay", "Imagine Dragons", "Kun Faya Kun", "Believer", "Armaan Malik", "Oo Antava", "Perfect", "Yellow", "S. P. Balasubrahmanyam", "Lo-fi beats", "Chaiyya Chaiyya"]
+SHARED = ["https://www.instagram.com/p/", "https://youtube.com/shorts/", "https://maps.app.goo.gl/", "https://x.com/i/status/", "https://open.spotify.com/track/", "https://www.linkedin.com/jobs/view/"]
 
 SCAM = [
  "Dear customer your {b} account will be blocked today. Update PAN and KYC now: {u}",
@@ -199,6 +203,53 @@ HAM = [
  "Kab tak aaoge?", "Khana kha liya kya?", "Aaj chhutti hai, ghar pe hoon", "Kya kar rahe ho?", "Tum log kahan ho, main wait kar raha hoon", "Ekkada unnavu? Tondaraga ra", "Em chestunnav?",
 ]
 
+# What apps say about themselves. No SMS collection has these, and without them the model called "2 new messages" a scam.
+APP_ALERTS = [
+ "{w} liked your photo.", "{w} and {c} others liked your reel.", "{w} commented: so beautiful!", "{w} mentioned you in a comment.", "{w} sent you a message.",
+ "{w} requested to follow you.", "{w} just posted a photo.", "{w} added to their story.", "{w} sent a reel.", "{w} liked your comment: haha true",
+ "You have {c} new followers", "Your post got {c}+ likes", "{c} new likes on your photo", "You have {c} unread messages", "{c} unread chats", "{c} new notifications from {so}",
+ "{c} people liked your story", "See what {w} has been sharing on {so}", "Suggested for you: {w}", "{w}, {n} and {c} others are on {so}", "{n} reacted 😂 to your photo", "{n} reacted to your story",
+ "{n} sent you a friend request", "{n} posted in Hyderabad Foodies", "{n} is typing…", "{n} joined {so}", "You have {c} new connection invitations on LinkedIn", "{n} congratulated you on your new role",
+ "Your profile was viewed {c} times", "{c} missed voice calls", "Missed video call from {n}", "Ongoing voice call", "{n} is calling", "GIF", "Video", "Audio", "Document", "Contact: {n}", "Poll: Where should we go on Sunday?",
+ "{n} left the group", "{n} added you to a group", "{c} new messages from {n}", "Checking for new messages", "Finished backup", "Restoring media, {c}% done",
+ "We noticed a login from a device you don't usually use. Was it you?", "New login to your {so} account from Hyderabad, India", "New login on {so}: Windows, Chrome", "Your {so} password has been changed.",
+ "{d} is your {so} login code.", "{d} is your verification code for {app}", "Your {app} code is {d}. Don't share it with anyone.", "Tap to confirm it's you signing in to {so}",
+ "{s}", "{s} - {s}", "{s} • {s}", "Now playing {s}", "{s}, {s}", "New album from {s}", "New music from {s} is out", "Your mix is ready: {s} and more", "{s} is going live on {so}", "{w} uploaded: {s} cover", "Recommended: {s} (Official Video)",
+ "Updating {c} apps", "{app} was updated", "System update downloaded", "Battery at {c}%", "Battery saver is on", "Charging, {c} min until full", "Phone fully charged. Unplug the charger", "Bluetooth connected", "Connected to home Wi-Fi",
+ "Mobile hotspot is on", "USB for file transfer", "USB charging this device", "Developer options are on", "Screen recording saved", "Download finished", "Downloading update, {c}%", "{c} files received", "Phone storage is almost full", "Uploading {c} photos", "New memories: this week in {c} photos",
+ "Flat Rs {a} off on your first order on {app}. Order now!", "Get {c}% off up to ₹{c}0 on {app}. Use code YUM{c}", "Free delivery today on {app}. What are you having?", "Lunch time! {app} has {c}% off near you", "Last few hours! The {app} sale ends tonight",
+ "You left something in your cart. Checkout before it sells out", "The price of an item you saved went down to ₹{a}", "Deals you can't miss: shirts from ₹{c}9", "Hurry, only {c} left in stock", "Win cashback up to ₹{c}0 on your next order", "You've earned a reward! Scratch to see what you got", "Your {app} coupon expires tonight",
+ "Your order is on the way. {n} will deliver it in {c} minutes", "{n} is at your door with your order", "Your {app} order was cancelled and ₹{a} will be refunded", "Rate your last order on {app}", "Trip finished. Total ₹{a}. Thanks for riding, {n}",
+ "You received ₹{a} from {n}", "{n} paid you ₹{a}", "₹{a} sent to {n}", "₹{a} paid to Lakshmi Medicals", "Payment of ₹{a} to {app} is complete", "{n} has requested ₹{a} from you", "Cashback of ₹{c} added to your wallet", "Autopay of ₹{a} for {app} is set for tomorrow", "₹{a} was debited for your {app} subscription",
+ "Your monthly credit report is ready", "Nifty ends {c} points lower", "TCS shares gain {c}% today", "Gold price today: ₹{a} for 10 grams", "Your SIP of ₹{a} was processed",
+ "Weather alert: thunderstorm likely this evening", "{c}° and sunny", "OUT! Kohli gone for {c}", "FOUR! IND {c}/2 after 9 overs", "Chennai beat Mumbai by {c} runs", "Full time: Chelsea 2-1 Arsenal",
+ "News: two held for online fraud in Hyderabad", "Court sends former officer to jail in bribe case", "Scam alert: police warn of fake courier calls", "Government raises pension to Rs {a} a month", "Petrol price cut by Rs {c}", "Today's top headlines for you",
+ "Keep your {c} day streak! Do a lesson now", "We miss you! Come back for a quick lesson", "Goal reached: {c} minutes of exercise", "You slept 7 h {c} min", "Your lives are full again!", "Your troops are ready for battle!", "Collect your free spins now", "Daily bonus is waiting for you", "{n} beat your high score",
+ "New season out now. Watch it on {app}", "Because you watched Mirzapur", "{w} posted a new video", "Live now: {w}", "{w} replied: same here bro", "Trending in India: {s}",
+ "{c} new jobs for you: Java Developer", "A recruiter viewed your profile", "Your resume was downloaded by {app}", "{n} turned in Assignment {c}", "New material: Unit {c} notes", "Quiz {c} is due tonight", "Your grade was posted",
+ "{n} requested your review on #{c}", "Build #{d} passed", "Workflow run cancelled", "Standup in {c} minutes", "{n} invited you to edit a document", "{n} commented on Project plan", "Event now: Dentist",
+ "Look at this {l}", "{n} shared a link {l}", "😂😂 {l}", "Song of the day {l}", "I am here {l}", "Apply here if interested {l}", "Read today's newsletter: what changed in tech this week {l}",
+ "Save my new number {p}", "Call {p} once you reach the gate", "{n}'s contact {p}", "Arriving by 6 pm. Delivery partner {n}, {p}", "We will never ask for your OTP or PIN. Stay alert.", "Keep your UPI PIN secret. {b} never asks for it",
+ "Walk straight for {c} m", "You have arrived", "Timer is done", "Alarm set for 6:{c}", "Location sharing is on", "{c} photos backed up",
+ "Aapke {c} naye message hain", "{n} ne aapke reel par comment kiya", "Aaj {c}% OFF, abhi order karein {app} par", "Bhai photo mast hai", "Kal match dekhne aa raha hai kya?", "{n} mee post ki comment chesaru", "Meeku {c} kotha messages vachayi", "Super ra, chala bagundi video",
+ "आपके {c} नए फ़ॉलोअर हैं", "{n} ने आपको संदेश भेजा", "आपका ऑर्डर रास्ते में है, {c} मिनट में पहुँचेगा", "₹{a} {n} से मिले", "आज {c}% की छूट, {app} पर ऑर्डर करें",
+ "మీకు {c} కొత్త ఫాలోవర్లు వచ్చారు", "{n} మీకు సందేశం పంపారు", "మీ ఫుడ్ {c} నిమిషాల్లో వస్తుంది", "₹{a} {n} నుండి అందాయి", "ఈ రోజు {app} లో {c}% తగ్గింపు",
+]
+
+# Scams as they arrive in chats and social apps.
+APP_SCAMS = [
+ "{so} support: your page breaks our rules and will be removed today. Object here {u}", "Your {so} account is reported. Confirm your login at {u} or lose it", "Get the verified badge for {so}. Sign in at {u}",
+ "omg look what they posted about you {u}", "Please vote for my sister in this contest, sign in with {so} {u}", "Hey, is this your photo? {u}", "We love your profile! Become our collab partner, pay only Rs {c}9 delivery {u}",
+ "I made Rs {a} this week from forex. Ask my mentor how, WhatsApp {p}", "Hello dear, you are lucky. Invest Rs {a} and get double by evening. Contact {p}", "Get {c}000 followers free, login at {u}",
+ "Dad, my phone broke. I am using this number {p}, send Rs {a} fast by UPI please", "Hi it's {n}, stuck at the hospital. Transfer Rs {a} to {p} now, I will return it tomorrow",
+ "Rs {a} is waiting for you. Type your UPI PIN to get it in your account", "Accept this request and enter UPI PIN to receive Rs {a}", "Traffic fine pending. Get the app Challan.apk at {u} and pay", "Wedding invitation: open Invitation.apk {u}",
+ "Madam, I am speaking from {b} head office. Your card will stop working, tell me the OTP that came now", "Sir your {b} card is blocked. Read me the OTP and CVV to start it again",
+ "Your subscription payment did not go through. Enter card details at {u} to continue", "Congratulations, you are our {c}th visitor! Take your free phone at {u}", "Rate products from home and get Rs {a} every day, text {p}", "Roz Rs {a} kamao mobile se, {p} par message karo", "Intlo undi rojuki Rs {a} sampadinchandi, {p} ki message cheyandi",
+ "Mee {b} card block ayyindi, OTP cheppandi", "Mee SIM ee roju aagipothundi, KYC kosam {u} open cheyandi", "आपका {so} अकाउंट बंद होने वाला है, यहाँ लॉगिन करें {u}", "మీ {so} ఖాతా తొలగించబడుతుంది, ఇక్కడ లాగిన్ అవ్వండి {u}",
+]
+HAM += APP_ALERTS
+SCAM += APP_SCAMS
+
 def _token(r, n):
     return "".join(r.choice("abcdefghijklmnopqrstuvwxyz0123456789") for _ in range(n))
 
@@ -211,7 +262,8 @@ def _fill(t, r):
     """Every link and number is random: a fixed list would let the model memorise it and score 100%."""
     return (t.replace("{b}", r.choice(BANKS)).replace("{a}", f"{r.randint(100, 99999):,}").replace("{p}", str(r.randint(6 * 10**9, 10**10 - 1)))
              .replace("{u}", _lure(r)).replace("{g}", r.choice(REAL_SITES) + _token(r, 6)).replace("{n}", r.choice(NAMES)).replace("{app}", r.choice(APPS))
-             .replace("{d}", str(r.randint(1000, 999999))))
+             .replace("{d}", str(r.randint(1000, 999999))).replace("{c}", str(r.randint(1, 99))).replace("{so}", r.choice(SOCIAL)).replace("{w}", r.choice(HANDLES))
+             .replace("{s}", r.choice(TUNES), 1).replace("{s}", r.choice(TUNES)).replace("{l}", r.choice(SHARED) + _token(r, 8)))
 
 def generate(per_template=40, seed=7):
     """Returns [(text, label, template_id)]: label 1 for scam. The template id lets training hold whole

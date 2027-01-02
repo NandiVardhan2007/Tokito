@@ -45,8 +45,10 @@ Trained and measured on 2027-01-01; the numbers are in `app/src/main/assets/mode
 | Model | Test size | Recall | False-positive rate | What was held out |
 |---|---|---|---|---|
 | Links, model alone | 45,777 | 82.8% of phishing | 1.05% of crawled pages, 0.43% of home pages | Whole sites; phishing sites absent from the older link list |
-| Messages, all real | 12,374 | 93.1% of scams | 1.32% | Whole wordings, 5-fold |
-| Messages, real Indian (only 15 scams) | 1,909 | 53.3% | 2.48% | Whole wordings |
+| Messages, all real | 12,374 | 89.2% of scams | 0.21% | Whole wordings, 5-fold |
+| Messages, real Indian (only 15 scams) | 1,909 | 46.7% | 0.26% | Whole wordings |
+
+The message model is only asked about a message with a link, a number, a threat, or a request for money or a code. Earlier figures (93.1% and 1.32%) were without that rule; most of the scams it gives up are 2005 ringtone adverts.
 
 **The whole link check** (rules, offline list and model) on 2,351 links to newly listed phishing sites and 12,000 safe pages, none used in training: with a phishing list two weeks old it warned on 96.7% of the phishing, on 1.7% of crawled pages and on 0.5% of home pages. Of the phishing not on that list it caught 86.3%.
 

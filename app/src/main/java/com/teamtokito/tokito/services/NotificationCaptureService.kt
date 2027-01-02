@@ -61,6 +61,8 @@ class NotificationCaptureService : NotificationListenerService() {
         }
 
         val extras = notification.extras
+        if (isStatus(notification.category, extras.getString(Notification.EXTRA_TEMPLATE), extras.containsKey(Notification.EXTRA_MEDIA_SESSION))) return
+
         // getCharSequence: WhatsApp/Telegram post Spannable titles, for which getString() returns null.
         val title = extras.getCharSequence(Notification.EXTRA_TITLE)?.toString()?.trim().orEmpty()
         // Prefer BIG_TEXT: EXTRA_TEXT is often truncated for long messages
@@ -283,7 +285,12 @@ class NotificationCaptureService : NotificationListenerService() {
         }
     }
 
-    private companion object {
-        const val TAG = "TokitoCapture"
+    internal companion object {
+        private const val TAG = "TokitoCapture"
+
+        /** A music player, download or background service: a status, not a message from anyone. */
+        fun isStatus(category: String?, template: String?, hasMediaSession: Boolean): Boolean =
+            hasMediaSession || template?.contains("Media") == true ||
+                category in setOf(Notification.CATEGORY_TRANSPORT, Notification.CATEGORY_PROGRESS, Notification.CATEGORY_SERVICE)
     }
 }

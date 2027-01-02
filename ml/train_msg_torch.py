@@ -3,6 +3,7 @@ almost no real Indian scams are published. 5-fold check with whole wordings held
 The learned weights replace those inside the existing msg.tflite, whose structure stays the same.
 
   python train_msg_torch.py            compare only
+Scores count a message as caught only if the app would also ask the model about it (features.worth_judging).
   python train_msg_torch.py --write    also update the app's model, metrics.json and phish_golden.json
 """
 import json, struct, sys, time
@@ -13,6 +14,7 @@ from sklearn.model_selection import GroupKFold
 import features as F, indian_samples, real_messages
 
 ASSETS, GOLDEN = "../app/src/main/assets/models/phish/", "../app/src/test/resources/phish_golden.json"
+ALERTS = "../app/src/androidTest/assets/app_alerts.tsv"
 THRESHOLD, SEED = 0.7, 42
 
 class Net(torch.nn.Module):
@@ -46,12 +48,13 @@ def load(samples):
     y = np.array([r[1] for r in real] + [l for _, l, _ in written], dtype=np.float32)
     ids = {}; groups = np.array([ids.setdefault(k, len(ids)) for k in [r[3] for r in real] + [f"#{g}" for _, _, g in written]])
     src = np.array(["real_india" if r[2] == "india" else "real_world" for r in real] + ["written_india"] * len(written))
-    return texts, torch.tensor([F.msg_ids(t) for t in texts]), y, groups, src
+    return texts, torch.tensor([F.msg_ids(t) for t in texts]), y, groups, src, np.array([F.worth_judging(t) for t in texts])
 
-def cross_validate(X, y, groups, src, seed):
+def cross_validate(X, y, groups, src, judged, seed):
     p = np.zeros(len(y))
     for tr, te in GroupKFold(5, shuffle=True, random_state=seed).split(p, y, groups):
         p[te] = predict(fit(X[tr], torch.tensor(y[tr]), seed), X[te])
+    p[~judged] = 0
     w = np.where(src == "written_india", 1 / np.bincount(groups)[groups], 1.0)  # a written type counts once, a real message counts as itself
     def scores(rows):
         hit, bad = p >= THRESHOLD, y == 1
@@ -77,16 +80,23 @@ def write_weights(path, net):
     open(path, "wb").write(b)
 
 if __name__ == "__main__":
-    texts, X, y, groups, src = load(indian_samples)
-    overall, by = cross_validate(X, y, groups, src, SEED)
+    texts, X, y, groups, src, judged = load(indian_samples)
+    overall, by = cross_validate(X, y, groups, src, judged, SEED)
     print(json.dumps(by, indent=1))
     if "--write" in sys.argv:
-        net = fit(X, torch.tensor(y), SEED); write_weights(ASSETS + "msg.tflite", net)
+        net = fit(X, torch.tensor(y), SEED)
+        alerts = [l.rstrip("\n").split("\t") for l in open(ALERTS, encoding="utf-8")]  # never trained on
+        hit = (predict(net, torch.tensor([F.msg_ids(t) for _, t in alerts])) >= THRESHOLD) & np.array([F.worth_judging(t) for _, t in alerts])
+        false, missed = ([t for (k, t), h in zip(alerts, hit) if k == kind and h == wrong] for kind, wrong in (("ok", True), ("scam", False)))
+        print(json.dumps(dict(alerts=len(alerts), false_alarms=false, missed=missed), ensure_ascii=False, indent=1))
+        assert not false, "an ordinary app alert is flagged; nothing was written"
+        write_weights(ASSETS + "msg.tflite", net)
         metrics = json.load(open(ASSETS + "metrics.json", encoding="utf-8")); old = metrics["message"]
         metrics["message"] = dict(old, **overall, by_source=by, accuracy_by_source={s: v["accuracy"] for s, v in by.items()},
-                                  train_size=len(y), positives=int(y.sum()), negatives=int(len(y) - y.sum()), trained=time.strftime("%Y-%m-%d"), evaluation="5-fold cross-validation, similar wordings held out together; headline figures are on real messages only")
-        metrics["sources"]["message"] = "Real: UCI SMS Spam Collection, Zenodo 25485809 (SMS gateways, ExAIS), India Spam SMS. Written by our team: Indian scam and normal messages (English, Hinglish, Hindi, Telugu)"
+                                  train_size=len(y), positives=int(y.sum()), negatives=int(len(y) - y.sum()), trained=time.strftime("%Y-%m-%d"), evaluation="5-fold cross-validation, similar wordings held out together; headline figures are on real messages only; a message the app would not ask the model about counts as not flagged")
+        metrics["sources"]["message"] = "Real: UCI SMS Spam Collection, Zenodo 25485809 (SMS gateways, ExAIS), India Spam SMS. Written by our team: Indian scam and normal messages (English, Hinglish, Hindi, Telugu) and app alerts"
         json.dump(metrics, open(ASSETS + "metrics.json", "w"), indent=2)
         golden = json.load(open(GOLDEN, encoding="utf-8")); rows = np.random.default_rng(SEED).choice(len(y), 12, replace=False)
         golden["message"] = [dict(text=texts[i], ids=X[i].tolist(), prob=float(q)) for i, q in zip(rows, predict(net, X[rows]))]
+        golden["judged"] = [dict(text=t, judged=F.worth_judging(t)) for t in [t for _, t in alerts] + [texts[i] for i in range(0, len(texts), 60)]]
         json.dump(golden, open(GOLDEN, "w", encoding="utf-8"), ensure_ascii=False)

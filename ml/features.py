@@ -1,6 +1,6 @@
 """Tokenizers shared (byte for byte) with the Android app: app/src/main/java/.../ml/PhishModel.kt.
 Both turn text into hashed n-gram ids so the TFLite model needs no vocabulary file."""
-import re
+import regex as re  # knows \p{L}, which the app's patterns use
 
 URL_BUCKETS, URL_LEN = 65536, 448
 MSG_BUCKETS, MSG_LEN = 16384, 384
@@ -46,3 +46,21 @@ def msg_ids(text: str):
     grams += ["~" + w[i:i + 4] for w in words if len(w) > 4 for i in range(len(w) - 3)]
     ids = [fnv1a(g.encode("utf-8")) % MSG_BUCKETS + 1 for g in grams][:MSG_LEN]
     return ids + [0] * (MSG_LEN - len(ids))
+
+# The app's SecondSign and the patterns of its TraceExtractor and LinkScanner, copied as they are.
+_ANY = [re.compile(p) for p in (r"""\p{Nd}(?:[\s-]?\p{Nd}){7,}""", r"""(?i)\b(?:https?://|www\.)[^\s<>"')\]]+""", r"""(?i)[a-z0-9-]\.[a-z]{2,}/\w""",
+    r"""(?<![\w@./-])(?:[a-zA-Z0-9](?:[a-zA-Z0-9-]*[a-zA-Z0-9])?\.)+(?:com|in|co|org|net|info|xyz|top|online|site|shop|club|live|app|link|click|icu|vip|ly|gl|gd|cc|tk|ml|ga|cf|gq|buzz|store|web|dev|io|biz|example)(?![\w@-]|\.\w)(?:[/?][^\s<>"')\]]*)?""")]
+_UPI = re.compile(r"""(?<![\w.@-])([a-z0-9][\w.-]+@[a-z][a-z0-9]+)(?![\w@-]|\.\w)""")
+_SECRET = re.compile(r"""(?i)(?<![a-z])(?:otp|pin|cvv|password)(?![a-z])|ओटीपी|सीवीवी|पासवर्ड|(?<![\p{L}\p{M}])पिन(?![\p{L}\p{M}])|ఓటీపీ|ఓటిపి|సీవీవీ|పాస్\u200c?వర్డ్|(?<![\p{L}\p{M}])పిన్(?![\p{L}\p{M}])""")
+_MONEY = re.compile(r"""(?i)₹|(?<![a-z])(?:rs|inr)(?![a-z])|रुपय|रुपए|(?<![\p{L}\p{M}])रु(?![\p{L}\p{M}])|पैसे|पैसा|फीस|फ़ीस|शुल्क|जुर्माना|డబ్బు|రూపాయ|(?<![\p{L}\p{M}])రూ(?![\p{L}\p{M}])|ఫీజు|రుసుము|జరిమానా""")
+_PAY = re.compile(r"""(?i)(?<![a-z])(?:pay|send|transfer)(?![a-z])|भेज|भुगतान|जमा कर|ट्रांसफर|చెల్లించ|పంపం|పంపు|పంపించ|ట్రాన్స్\u200c?ఫర్""")
+_CODE = re.compile(r"""(?i)(?<![a-z])(?:otp|pin|cvv|password|code)(?![a-z])""")
+_ASK = re.compile(r"""(?i)(?<![a-z])(?<!not |never |n't |n’t )(?:pay|send|transfer|tell|share|give|enter|type|read|confirm|reply|scan|claim|redeem|invest|deposit|install|download|click|join|contact|call|message|earn|batao|bataye|bhej\w*|kamao|kamaye|cheppandi|cheppu|pampandi|pampu)(?![a-z])""")
+_THREAT = re.compile(r"""(?i)(?<![a-z])(?:kyc|arrest|lottery|prize|bank details|(?:your|aapka|aapki|mee)(?![a-z]).{0,60}(?<![a-z])(?:block|blocked|suspended|deactivated|disconnected|band ho))(?![a-z])""")
+
+def worth_judging(text: str) -> bool:
+    """The app asks the model only about a message that wants something from the reader."""
+    if any(p.search(text) for p in _ANY) or _UPI.search(text.lower()): return True
+    if _THREAT.search(text) or (_ASK.search(text) and (_MONEY.search(text) or _CODE.search(text))): return True
+    indian = any("\u0900" <= c <= "\u097f" or "\u0c00" <= c <= "\u0c7f" for c in text)  # also when mixed with English words
+    return bool(indian and (_SECRET.search(text) or (_MONEY.search(text) and _PAY.search(text))))

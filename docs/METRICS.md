@@ -48,8 +48,9 @@ Plus misses nothing but makes tasks out of ordinary messages, so ours reads mess
 | Phishing links warned about, whole check | 96.7% | 2,351 links, offline list two weeks old |
 | ... of those not on that list | 86.3% | |
 | Safe pages warned about by mistake | 1.7% of crawled pages, 0.5% of home pages | 12,000 pages |
-| Scam messages caught, model alone | 93.1%, with 1.3% false alarms | 12,374 real messages |
-| ... real Indian messages only | 53.3%, with 2.5% false alarms | 1,909 messages, only 15 of them scams |
+| Scam messages caught | 89.2%, with 0.2% false alarms | 12,374 real messages |
+| ... real Indian messages only | 46.7%, with 0.3% false alarms | 1,909 messages, only 15 of them scams |
+| Ordinary app alerts called a scam (likes, songs, updates, offers) | 0 of 146; the model before: 33 | Written by us, never trained on. It caught 25 of 30 scams there; before: 23 |
 | Everyday messages that wake the language model | 17.0% | 8,730 real messages |
 
 ## Voices

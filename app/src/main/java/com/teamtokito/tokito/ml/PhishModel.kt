@@ -66,24 +66,25 @@ object PhishTokens {
 }
 
 /**
- * The model has seen no real Hindi or Telugu messages, so its word alone is not enough there: it is only asked about
- * a message that also has a link, a phone number or UPI ID, or asks for money or a code.
- * shortcut: Hindi or Telugu typed in English letters is judged as English; drop this once real messages are in training.
+ * A scam has to want something, and on a few harmless words ("2 new messages", a song title) the model only guesses. So it
+ * is asked about a message only if that has a link, a phone number or UPI ID, asks for money or a code, or threatens.
+ * Same rule as worth_judging in ml/features.py; PhishTokensTest checks that they agree.
  */
 object SecondSign {
     private val NUMBER = Regex("""\p{Nd}(?:[\s-]?\p{Nd}){7,}""")
     private val SECRET = Regex("""(?i)(?<![a-z])(?:otp|pin|cvv|password)(?![a-z])|ओटीपी|सीवीवी|पासवर्ड|(?<![\p{L}\p{M}])पिन(?![\p{L}\p{M}])|ఓటీపీ|ఓటిపి|సీవీవీ|పాస్\u200c?వర్డ్|(?<![\p{L}\p{M}])పిన్(?![\p{L}\p{M}])""")
     private val MONEY = Regex("""(?i)₹|(?<![a-z])(?:rs|inr)(?![a-z])|रुपय|रुपए|(?<![\p{L}\p{M}])रु(?![\p{L}\p{M}])|पैसे|पैसा|फीस|फ़ीस|शुल्क|जुर्माना|డబ్బు|రూపాయ|(?<![\p{L}\p{M}])రూ(?![\p{L}\p{M}])|ఫీజు|రుసుము|జరిమానా""")
     private val PAY = Regex("""(?i)(?<![a-z])(?:pay|send|transfer)(?![a-z])|भेज|भुगतान|जमा कर|ट्रांसफर|చెల్లించ|పంపం|పంపు|పంపించ|ట్రాన్స్\u200c?ఫర్""")
+    private val PAGE = Regex("""(?i)[a-z0-9-]\.[a-z]{2,}/\w""")
+    private val CODE = Regex("""(?i)(?<![a-z])(?:otp|pin|cvv|password|code)(?![a-z])""")
+    private val ASK = Regex("""(?i)(?<![a-z])(?<!not |never |n't |n’t )(?:pay|send|transfer|tell|share|give|enter|type|read|confirm|reply|scan|claim|redeem|invest|deposit|install|download|click|join|contact|call|message|earn|batao|bataye|bhej\w*|kamao|kamaye|cheppandi|cheppu|pampandi|pampu)(?![a-z])""")
+    private val THREAT = Regex("""(?i)(?<![a-z])(?:kyc|arrest|lottery|prize|bank details|(?:your|aapka|aapki|mee)(?![a-z]).{0,60}(?<![a-z])(?:block|blocked|suspended|deactivated|disconnected|band ho))(?![a-z])""")
 
-    fun isHindiOrTelugu(text: String): Boolean {
-        val letters = text.filter(Char::isLetter)
-        return letters.count { it in '\u0900'..'\u097f' || it in '\u0c00'..'\u0c7f' } * 2 > letters.length
-    }
-
-    fun enoughToJudge(text: String): Boolean = !isHindiOrTelugu(text) ||
-        TraceExtractor.links(text).isNotEmpty() || TraceExtractor.indicators(text).isNotEmpty() || NUMBER.containsMatchIn(text) ||
-        SECRET.containsMatchIn(text) || (MONEY.containsMatchIn(text) && PAY.containsMatchIn(text))
+    fun enoughToJudge(text: String): Boolean =
+        TraceExtractor.links(text).isNotEmpty() || TraceExtractor.indicators(text).isNotEmpty() || NUMBER.containsMatchIn(text) || PAGE.containsMatchIn(text) ||
+            THREAT.containsMatchIn(text) || (ASK.containsMatchIn(text) && (MONEY.containsMatchIn(text) || CODE.containsMatchIn(text))) ||
+            // Hindi and Telugu, also mixed with English words
+            (text.any { it in '\u0900'..'\u097f' || it in '\u0c00'..'\u0c7f' } && (SECRET.containsMatchIn(text) || (MONEY.containsMatchIn(text) && PAY.containsMatchIn(text))))
 }
 
 /** The two on-device models: phishing URLs and scam messages. Both run in a few milliseconds at most. */

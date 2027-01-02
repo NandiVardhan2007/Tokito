@@ -51,6 +51,15 @@ class NotificationCapturePipelineTest {
     }
 
     @Test
+    fun musicPlayersAndProgressBarsAreNotMessages() {
+        val isStatus = com.teamtokito.tokito.services.NotificationCaptureService.Companion::isStatus
+        assertTrue("player with a session", isStatus(null, null, true))
+        assertTrue("player style only", isStatus(null, "android.app.Notification\$MediaStyle", false))
+        for (c in listOf("transport", "progress", "service")) assertTrue(c, isStatus(c, null, false))
+        for (c in listOf(null, "msg", "email", "social", "promo")) assertFalse("$c", isStatus(c, "android.app.Notification\$MessagingStyle", false))
+    }
+
+    @Test
     fun aDetectedScamIsBlockedOrIgnoredFromTheAlertButtons() {
         val key = com.teamtokito.tokito.security.ThreatReview.senderKey("com.whatsapp", "  +91 98765 43210 ")
         assertEquals("com.whatsapp|+91 98765 43210", key)

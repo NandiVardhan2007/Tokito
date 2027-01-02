@@ -16,8 +16,10 @@ It reads an address letter by letter next to hashed pieces of it. Variants are c
 ## Messages (`msg.tflite`), on any computer
 
 ```sh
-python train_msg_torch.py --write   # needs torch, scikit-learn, pandas, flatbuffers
+python train_msg_torch.py --write   # needs torch, scikit-learn, pandas, flatbuffers, regex
 ```
+
+It refuses to write a model that flags any ordinary alert in `app/src/androidTest/assets/app_alerts.tsv`, which is never trained on.
 
 `real_messages.py` lists and downloads the real SMS sets with their licences; `indian_samples.py` holds the messages our team wrote. `python campaign_link_study.py scores.json` measures how many spam SMS share a number or site.
 

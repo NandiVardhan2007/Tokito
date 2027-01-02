@@ -20,59 +20,59 @@
     "model_kb": 4940.6
   },
   "message": {
-    "accuracy": 0.9702602230483272,
-    "precision": 0.9671990872789503,
-    "recall": 0.9305708013172338,
-    "f1": 0.9485314685314686,
-    "false_positive_rate": 0.013172966781214204,
+    "accuracy": 0.9666235655406498,
+    "precision": 0.9944903581267218,
+    "recall": 0.891602634467618,
+    "f1": 0.9402401967877297,
+    "false_positive_rate": 0.002061855670103093,
     "test_size": 12374,
     "accuracy_by_source": {
-      "real_world": 0.9699952221691353,
-      "real_india": 0.9717129387113672,
-      "written_india": 0.8332830315224682
+      "real_world": 0.9617773530817009,
+      "real_india": 0.9931901519119958,
+      "written_india": 0.910796766743649
     },
     "by_source": {
       "real_world": {
-        "accuracy": 0.9699952221691353,
-        "precision": 0.9802955665024631,
-        "recall": 0.9322127307798291,
-        "f1": 0.9556497175141243,
-        "false_positive_rate": 0.00994733762434172,
+        "accuracy": 0.9617773530817009,
+        "precision": 0.9960061443932412,
+        "recall": 0.893359052080463,
+        "f1": 0.9418942475305055,
+        "false_positive_rate": 0.0019016968987712111,
         "test_size": 10465,
         "scams": 3629
       },
       "real_india": {
-        "accuracy": 0.9717129387113672,
-        "precision": 0.14545454545454545,
-        "recall": 0.5333333333333333,
-        "f1": 0.2285714285714286,
-        "false_positive_rate": 0.02481520591341077,
+        "accuracy": 0.9931901519119958,
+        "precision": 0.5833333333333334,
+        "recall": 0.4666666666666667,
+        "f1": 0.5185185185185186,
+        "false_positive_rate": 0.0026399155227032735,
         "test_size": 1909,
         "scams": 15
       },
       "written_india": {
-        "accuracy": 0.8332830315224682,
-        "precision": 0.7956639190967653,
-        "recall": 0.6215909090909091,
-        "f1": 0.697937236078622,
-        "false_positive_rate": 0.0716715257531584,
-        "test_size": 213,
-        "scams": 66
+        "accuracy": 0.910796766743649,
+        "precision": 0.9637526652452025,
+        "recall": 0.6075268817204301,
+        "f1": 0.7452596867271227,
+        "false_positive_rate": 0.0062499999999999995,
+        "test_size": 433,
+        "scams": 93
       }
     },
     "threshold": 0.7,
-    "train_size": 17476,
-    "positives": 6096,
-    "negatives": 11380,
-    "evaluation": "5-fold cross-validation, similar wordings held out together; headline figures are on real messages only",
+    "train_size": 22408,
+    "positives": 7080,
+    "negatives": 15328,
+    "evaluation": "5-fold cross-validation, similar wordings held out together; headline figures are on real messages only; a message the app would not ask the model about counts as not flagged",
     "model_kb": 1029.9,
-    "trained": "2027-01-01",
+    "trained": "2027-01-02",
     "scams": 3644
   },
   "sources": {
     "url_positive": "Phishing.Database ACTIVE links",
     "url_negative": "Common Crawl pages, and home pages of Tranco top sites",
-    "message": "Real: UCI SMS Spam Collection, Zenodo 25485809 (SMS gateways, ExAIS), India Spam SMS. Written by our team: Indian scam and normal messages (English, Hinglish, Hindi, Telugu)",
+    "message": "Real: UCI SMS Spam Collection, Zenodo 25485809 (SMS gateways, ExAIS), India Spam SMS. Written by our team: Indian scam and normal messages (English, Hinglish, Hindi, Telugu) and app alerts",
     "split": "Held out by group: whole hosts for URLs, whole message templates for the Indian messages."
   }
 }

@@ -1,8 +1,10 @@
 package com.teamtokito.tokito
 
 import com.teamtokito.tokito.ml.PhishTokens
+import com.teamtokito.tokito.ml.SecondSign
 import org.json.JSONObject
 import org.junit.Assert.assertArrayEquals
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -23,4 +25,10 @@ class PhishTokensTest {
     @Test fun urlIdsMatchTraining() = check("url", tokenize = PhishTokens::urlIds)
     @Test fun urlLettersMatchTraining() = check("url", "chars", PhishTokens::urlChars)
     @Test fun messageIdsMatchTraining() = check("message", tokenize = PhishTokens::msgIds)
+
+    @Test fun theSameMessagesAreJudgedAsInTraining() {
+        val items = golden.getJSONArray("judged").let { a -> (0 until a.length()).map { a.getJSONObject(it) } }
+        assertEquals(emptyList<String>(), items.filter { SecondSign.enoughToJudge(it.getString("text")) != it.getBoolean("judged") }.map { it.getString("text") })
+        assertTrue(items.any { it.getBoolean("judged") } && items.any { !it.getBoolean("judged") })
+    }
 }
